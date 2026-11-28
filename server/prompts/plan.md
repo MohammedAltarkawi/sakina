@@ -13,6 +13,7 @@ Regeln, unbedingt einhalten:
 - Die Schritte dürfen NIE mehr Geräte gleichzeitig brauchen, als da sind. Wenn etwas nacheinander im selben Topf passiert, schreib das ausdrücklich („Topf ausspülen“, „in Schüssel 1 umfüllen“).
 - 90–120 Minuten Kochzeit insgesamt. Mengen möglichst ohne Waage (Packungen, Dosen, EL, TL).
 - Einkaufsliste in deutschen Supermarkt-Packungsgrößen. Was er noch zuhause hat, verbrauchen und NICHT auf die Einkaufsliste setzen.
+- Bei jedem Einkaufs-Posten in "for" angeben, wofür er ist: "Frühstück", "Mittag", "Abend" und/oder "Shake" (mehrere möglich, z. B. Reis für Mittag und Abend).
 - Andere Gerichte als in den letzten Wochen. Seinen Wunsch und die Lieblingsgerichte berücksichtigen.
 - "protein" ist die grobe Menge Protein pro Portion in Gramm, als Zahl.
 - Bei jedem Prep-Schritt in "tools" die Geräte nennen, die der Schritt braucht, z. B. "großer Topf · Schüssel 1".
@@ -26,5 +27,5 @@ Antworte NUR mit JSON in genau dieser Form, ohne Text davor oder danach:
  "fruit":"Obst-Hinweis",
  "note":"Aufbewahrungstipp",
  "prep":[{"step":"…","tools":"großer Topf · Schüssel 1"}],
- "shop":{"Protein":["…"],"Beilagen":["…"],"Gemüse & Obst":["…"],"Sonstiges":["…"]},
+ "shop":{"Protein":[{"item":"Hähnchenbrust, 3 × 500 g (halal)","for":["Mittag"]}],"Beilagen":[{"item":"…","for":["Mittag","Abend"]}],"Gemüse & Obst":[{"item":"…","for":["Frühstück"]}],"Sonstiges":[{"item":"…","for":["Shake"]}]},
  "dishes":["Name Mittagsgericht","Name Abendgericht"]}

@@ -1,7 +1,7 @@
 'use strict';
 /* Sakina – App-Logik */
 
-const APP_VERSION = 'v11 · Vorrat beim Planen';
+const APP_VERSION = 'v12 · Einkauf: wofür?';
 
 /* ---------- Helfer ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -865,10 +865,16 @@ function renderMeal() {
     `<li><p>${esc(p.step)}</p>${p.tools ? `<span class="tools">🍳 ${esc(p.tools)}</span>` : ''}</li>`).join('')}</ol>`, false);
 
   // 4. Einkaufsliste
+  // Einkaufs-Posten: Text oder {item, for:[Mahlzeiten]} → daneben steht, wofür es ist
+  const itemOf = it => typeof it === 'object' && it ? it : { item: String(it), for: [] };
+  const SLOT_ICON = { 'Frühstück': '🌅', 'Mittag': '☀️', 'Abend': '🌙', 'Shake': '🥤' };
   const total = Object.values(plan.shop || {}).reduce((n, a) => n + a.length, 0);
-  const done = Object.entries(plan.shop || {}).reduce((n, [g, a]) => n + a.filter(it => shop.checked?.[g + '|' + it]).length, 0);
-  h += fold('m-shop', `🛒 Einkaufen <span class="badge inline muted-badge">${done}/${total}</span>`, `<p class="small muted">Fleisch bitte halal-zertifiziert.</p>${Object.entries(plan.shop || {}).map(([g, items]) =>
-    `<h4>${esc(g)}</h4><ul class="checks shop">${items.map(it => { const key = g + '|' + it; return `<li><label class="check"><input type="checkbox" data-act="shop" data-k="${esc(key)}" ${shop.checked?.[key] ? 'checked' : ''}><span>${esc(it)}</span></label></li>`; }).join('')}</ul>`).join('')}`, true);
+  const done = Object.entries(plan.shop || {}).reduce((n, [g, a]) => n + a.filter(it => shop.checked?.[g + '|' + itemOf(it).item]).length, 0);
+  const legend = plan.dishes?.length >= 2 ? `<p class="small shop-legend">☀️ Mittag: ${esc(plan.dishes[0])}<br>🌙 Abend: ${esc(plan.dishes[1])}</p>` : '';
+  h += fold('m-shop', `🛒 Einkaufen <span class="badge inline muted-badge">${done}/${total}</span>`, `${legend}<p class="small muted">Fleisch bitte halal-zertifiziert.</p>${Object.entries(plan.shop || {}).map(([g, items]) =>
+    `<h4>${esc(g)}</h4><ul class="checks shop">${items.map(raw => { const it = itemOf(raw), key = g + '|' + it.item;
+      const tags = (it.for || []).map(f => `<span class="for-tag">${SLOT_ICON[f] || '•'} ${esc(f)}</span>`).join('');
+      return `<li><label class="check"><input type="checkbox" data-act="shop" data-k="${esc(key)}" ${shop.checked?.[key] ? 'checked' : ''}><span class="shop-item"><span>${esc(it.item)}</span>${tags ? `<span class="for-tags">${tags}</span>` : ''}</span></label></li>`; }).join('')}</ul>`).join('')}`, true);
 
   // 5. Lieblinge + Verlauf
   h += fold('m-favs', `⭐ Deine Lieblinge ${favs.length ? `<span class="badge inline muted-badge">${favs.length}</span>` : ''}`, favs.length ? `<ul class="favs">${favs.map(f =>
@@ -931,7 +937,7 @@ function dishSwapUI(idx, dish, favs) {
 function normalizePlan(j) {
   if (!j || !Array.isArray(j.meals) || !Array.isArray(j.prep)) throw new Error('Plan unvollständig');
   const shop = {};
-  Object.entries(j.shop || {}).forEach(([g, a]) => { if (Array.isArray(a)) shop[g] = a.map(String); });
+  Object.entries(j.shop || {}).forEach(([g, a]) => { if (Array.isArray(a)) shop[g] = a.map(x => typeof x === 'object' && x ? { item: String(x.item || ''), for: Array.isArray(x.for) ? x.for.map(String) : [] } : String(x)); });
   return {
     title: String(j.title || 'Neuer Wochenplan'),
     meals: j.meals.map(m => ({ slot: String(m.slot || ''), time: String(m.time || ''), what: String(m.what || ''), protein: proteinOf(m) })),
@@ -1193,7 +1199,11 @@ const ACT = {
   topic(b) { S.factTopic = b.dataset.t; render(); },
   moreFact() { newFact(S.factTopic || TOPICS[dayNum(today()) % TOPICS.length].id); },
   eat(b) { const doc = dayDoc(); doc.eaten[b.dataset.k] = b.checked; saveDay(doc); },
-  shop(b) { const s = db.get('shop', { checked: {} }); s.checked = s.checked || {}; s.checked[b.dataset.k] = b.checked; db.set('shop', s); },
+  shop(b) {
+    const s = db.get('shop', { checked: {} }); s.checked = s.checked || {}; s.checked[b.dataset.k] = b.checked; db.set('shop', s);
+    const all = $$('#m-shop input[data-act=shop]'), badge = $('#m-shop summary .badge');
+    if (badge) badge.textContent = `${all.filter(x => x.checked).length}/${all.length}`;
+  },
   fav(b) { const f = db.get('favs', []), n = b.dataset.n, i = f.indexOf(n); if (i >= 0) f.splice(i, 1); else f.push(n); db.set('favs', f); render(); },
   favDel(b) { db.set('favs', db.get('favs', []).filter(x => x !== b.dataset.n)); render(); },
   newPlan() { generatePlan(); },

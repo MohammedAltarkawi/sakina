@@ -301,3 +301,12 @@ details.fold > summary h3 { margin: 0; display: flex; align-items: center; gap: 
 .draft-dish p { margin: 2px 0; }
 
 .pantry { background: var(--bg); border-radius: 14px; padding: 4px 12px 12px; margin: 12px 0; }
+
+/* Einkaufsliste: wofür ist der Posten */
+.shop-item { display: flex; flex-direction: column; gap: 2px; }
+.for-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.for-tag { font-size: .75rem; font-weight: 700; background: var(--g-light); color: var(--g-dark); border-radius: 999px; padding: 0 8px; text-decoration: none; display: inline-block; }
+:root[data-theme=dark] .for-tag { color: var(--g); }
+.check input:checked + .shop-item > span:first-child { text-decoration: line-through; color: var(--muted); }
+.check input:checked + .shop-item { text-decoration: none; }
+.shop-legend { background: var(--bg); border-radius: 12px; padding: 8px 12px; }

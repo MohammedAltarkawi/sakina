@@ -281,10 +281,10 @@ const START_PLAN = {
     { step: 'Hack in den großen Topf geben, 2 Dosen gehackte Tomaten, Bohnen und Mais dazu, 20 Minuten leise köcheln. Reis aus Schüssel 1 und Chili auf 7 Dosen verteilen (Abend).', tools: 'großer Topf · Schüssel 1 · 7 Dosen' },
   ],
   shop: {
-    'Protein': ['Hähnchenbrust, 3 × 500 g (halal)', 'Rinderhack, 3 × 500 g (halal)', 'Skyr natur, 7 Becher à 450–500 g', 'Whey-Protein (halal-zertifiziert), falls leer'],
-    'Beilagen': ['Reis, 1 kg', 'Bulgur, 1 kg', 'Haferflocken, 500 g'],
-    'Gemüse & Obst': ['TK-Pfannengemüse, 1 kg', 'TK-Zwiebeln, 1 Beutel', 'TK-Beeren, 2 Beutel', 'Bananen, 5–6 Stück', 'Knoblauch, 1 Knolle', 'Gehackte Tomaten, 2 Dosen', 'Kidneybohnen, 3 Dosen', 'Mais, 1 Dose'],
-    'Sonstiges': ['Milch, 2–3 l', 'Tomatenmark, 1 Tube', 'Gemüsebrühe (halal), Würfel', 'Paprikapulver, Kreuzkümmel, Chili', 'Öl'],
+    'Protein': [{ item: 'Hähnchenbrust, 3 × 500 g (halal)', for: ['Mittag'] }, { item: 'Rinderhack, 3 × 500 g (halal)', for: ['Abend'] }, { item: 'Skyr natur, 7 Becher à 450–500 g', for: ['Frühstück'] }, { item: 'Whey-Protein (halal-zertifiziert), falls leer', for: ['Shake'] }],
+    'Beilagen': [{ item: 'Reis, 1 kg', for: ['Abend'] }, { item: 'Bulgur, 1 kg', for: ['Mittag'] }, { item: 'Haferflocken, 500 g', for: ['Frühstück'] }],
+    'Gemüse & Obst': [{ item: 'TK-Pfannengemüse, 1 kg', for: ['Mittag'] }, { item: 'TK-Zwiebeln, 1 Beutel', for: ['Abend'] }, { item: 'TK-Beeren, 2 Beutel', for: ['Frühstück'] }, { item: 'Bananen, 5–6 Stück', for: ['Shake'] }, { item: 'Knoblauch, 1 Knolle', for: ['Mittag'] }, { item: 'Gehackte Tomaten, 2 Dosen', for: ['Abend'] }, { item: 'Kidneybohnen, 3 Dosen', for: ['Abend'] }, { item: 'Mais, 1 Dose', for: ['Abend'] }],
+    'Sonstiges': [{ item: 'Milch, 2–3 l', for: ['Shake'] }, { item: 'Tomatenmark, 1 Tube', for: ['Abend'] }, { item: 'Gemüsebrühe (halal), Würfel', for: ['Mittag'] }, { item: 'Paprikapulver, Kreuzkümmel, Chili', for: ['Mittag', 'Abend'] }, { item: 'Öl', for: ['Mittag', 'Abend'] }],
   },
   dishes: ['Hähnchen-Gemüse-Pfanne mit Bulgur', 'Chili mit Rinderhack, Bohnen und Reis'],
   starter: true,
@@ -321,6 +321,7 @@ Regeln, unbedingt einhalten:
 - Die Schritte dürfen NIE mehr Geräte gleichzeitig brauchen, als da sind. Wenn etwas nacheinander im selben Topf passiert, schreib das ausdrücklich („Topf ausspülen“, „in Schüssel 1 umfüllen“).
 - 90–120 Minuten Kochzeit insgesamt. Mengen möglichst ohne Waage (Packungen, Dosen, EL, TL).
 - Einkaufsliste in deutschen Supermarkt-Packungsgrößen. Was er noch zuhause hat, verbrauchen und NICHT auf die Einkaufsliste setzen.
+- Bei jedem Einkaufs-Posten in "for" angeben, wofür er ist: "Frühstück", "Mittag", "Abend" und/oder "Shake" (mehrere möglich, z. B. Reis für Mittag und Abend).
 - Andere Gerichte als in den letzten Wochen. Seinen Wunsch und die Lieblingsgerichte berücksichtigen.
 - "protein" ist die grobe Menge Protein pro Portion in Gramm, als Zahl.
 - Bei jedem Prep-Schritt in "tools" die Geräte nennen, die der Schritt braucht, z. B. "großer Topf · Schüssel 1".
@@ -334,5 +335,5 @@ Antworte NUR mit JSON in genau dieser Form, ohne Text davor oder danach:
  "fruit":"Obst-Hinweis",
  "note":"Aufbewahrungstipp",
  "prep":[{"step":"…","tools":"großer Topf · Schüssel 1"}],
- "shop":{"Protein":["…"],"Beilagen":["…"],"Gemüse & Obst":["…"],"Sonstiges":["…"]},
+ "shop":{"Protein":[{"item":"Hähnchenbrust, 3 × 500 g (halal)","for":["Mittag"]}],"Beilagen":[{"item":"…","for":["Mittag","Abend"]}],"Gemüse & Obst":[{"item":"…","for":["Frühstück"]}],"Sonstiges":[{"item":"…","for":["Shake"]}]},
  "dishes":["Name Mittagsgericht","Name Abendgericht"]}`;

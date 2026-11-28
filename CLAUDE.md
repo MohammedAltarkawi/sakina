@@ -93,6 +93,7 @@ Vorgeschichte: Meniskus (Knie), Bandscheibe (Rücken), aktuell Schulterbeschwerd
 - Kein „Heute gegessen?“-Abhaken mehr (vom Nutzer nicht gewünscht). Das Feld `eaten` bleibt in alten Daten, wird aber nicht mehr angezeigt oder an Claude gegeben.
 - „🔄 Anderes Gericht“ pro Mittag/Abend → Job `dish` (`{slot, reason:'other'|'dislike', wish}`): nur dieses Gericht neu, das andere sowie Frühstück/Shake übernimmt der Server **exakt**. Fr–So setzt der Tausch `validFrom` auf den **nächsten Montag** (Sa einkaufen, So kochen); die App zeigt immer „Diese Woche“ bzw. „Für nächste Woche“, Prep + Einkauf neu, Abgehaktes bleibt. `dislike` setzt `dishes.disliked=1` und streicht es aus den Favoriten. Wochenplan und Tausch bekommen die Liste „mag er nicht“.
 
+- Einkaufs-Posten sind `{item, for:[Frühstück|Mittag|Abend|Shake]}` (alte Pläne: nur Text, beides wird angezeigt). Abhak-Schlüssel in `shop.checked` ist `Gruppe|item`. DB: `shopping_items.for_meal` (Migration v4).
 - Meal-Prep-Abschnitte (alle aufklappbar, Zustand in `uiOpen` nur lokal): **🗓️ Woche planen** (Entwurf `planDraft`: Jobs `plan` → 2 Gerichte, `dish` → eins tauschen, `finalize` → Kochschritte + Einkauf = aktiver `plan`) → **🍽️ Dein Wochenmenü** → **🔪 So wird gekocht** → **🛒 Einkaufen** → **⭐ Deine Lieblinge** → **📚 Frühere Wochen**. Der Freitags-Timer macht nur einen Entwurf.
 
 ## Release-Checkliste (bei jeder Änderung)

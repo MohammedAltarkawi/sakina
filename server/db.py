@@ -97,6 +97,10 @@ MIGRATIONS = [
     """
     ALTER TABLE dishes ADD COLUMN disliked INTEGER DEFAULT 0;
     """,
+    # v4: wofür ein Einkaufs-Posten ist (Frühstück/Mittag/Abend/Shake)
+    """
+    ALTER TABLE shopping_items ADD COLUMN for_meal TEXT;
+    """,
 ]
 
 

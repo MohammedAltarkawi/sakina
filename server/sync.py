@@ -283,7 +283,9 @@ def store_plan(c, p, source, pantry=None, wish=None):
         c.execute("INSERT INTO prep_steps VALUES(?,?,?,?)", (pid, i, s.get("step"), s.get("tools")))
     for g, items in (p.get("shop") or {}).items():
         for it in items:
-            c.execute("INSERT INTO shopping_items(plan_id,grp,item) VALUES(?,?,?)", (pid, g, str(it)))
+            text = it.get("item") if isinstance(it, dict) else str(it)
+            for_meal = ",".join(it.get("for") or []) if isinstance(it, dict) else None
+            c.execute("INSERT INTO shopping_items(plan_id,grp,item,for_meal) VALUES(?,?,?,?)", (pid, g, text, for_meal))
     db.bump_catalog(c)
     return pid
 

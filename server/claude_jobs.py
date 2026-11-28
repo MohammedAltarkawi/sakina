@@ -311,6 +311,19 @@ In "dishes" genau: ["{m['name']}", "{a['name']}"]."""
     return f"plan:{pid}"
 
 
+SLOTS = ("Frühstück", "Mittag", "Abend", "Shake")
+
+
+def shop_item(x):
+    """Einkaufs-Posten immer als {"item", "for": [Mahlzeiten]} (alte Pläne hatten nur Text)."""
+    if isinstance(x, dict):
+        fr = x.get("for") or []
+        fr = [fr] if isinstance(fr, str) else fr
+        fr = [next((s for s in SLOTS if s.lower()[:4] == str(f).lower()[:4]), None) for f in fr]
+        return {"item": str(x.get("item") or x.get("name") or "").strip(), "for": [f for f in dict.fromkeys(fr) if f]}
+    return {"item": str(x).strip(), "for": []}
+
+
 def normalize_plan(j):
     if not isinstance(j, dict) or not isinstance(j.get("meals"), list) or not isinstance(j.get("prep"), list):
         raise JobError("Plan unvollständig")
@@ -322,7 +335,7 @@ def normalize_plan(j):
     def prot(m):
         n = re.search(r"\d+", str(m.get("protein", "")))
         return int(n.group()) if n else 0
-    shop = {str(g): [str(x) for x in a] for g, a in (j.get("shop") or {}).items() if isinstance(a, list)}
+    shop = {str(g): [shop_item(x) for x in a] for g, a in (j.get("shop") or {}).items() if isinstance(a, list)}
     meals = [{"slot": str(m.get("slot", "")), "time": str(m.get("time", "")), "what": str(m.get("what", "")), "protein": prot(m)} for m in j["meals"]]
     dishes = j.get("dishes") if isinstance(j.get("dishes"), list) and len(j["dishes"]) >= 2 else [meals[1]["what"], meals[2]["what"]]
     return {"title": str(j.get("title") or "Neuer Wochenplan"), "meals": meals, "fruit": str(j.get("fruit", "")),

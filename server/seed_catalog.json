@@ -573,32 +573,134 @@
   ],
   "shop": {
    "Protein": [
-    "Hähnchenbrust, 3 × 500 g (halal)",
-    "Rinderhack, 3 × 500 g (halal)",
-    "Skyr natur, 7 Becher à 450–500 g",
-    "Whey-Protein (halal-zertifiziert), falls leer"
+    {
+     "item": "Hähnchenbrust, 3 × 500 g (halal)",
+     "for": [
+      "Mittag"
+     ]
+    },
+    {
+     "item": "Rinderhack, 3 × 500 g (halal)",
+     "for": [
+      "Abend"
+     ]
+    },
+    {
+     "item": "Skyr natur, 7 Becher à 450–500 g",
+     "for": [
+      "Frühstück"
+     ]
+    },
+    {
+     "item": "Whey-Protein (halal-zertifiziert), falls leer",
+     "for": [
+      "Shake"
+     ]
+    }
    ],
    "Beilagen": [
-    "Reis, 1 kg",
-    "Bulgur, 1 kg",
-    "Haferflocken, 500 g"
+    {
+     "item": "Reis, 1 kg",
+     "for": [
+      "Abend"
+     ]
+    },
+    {
+     "item": "Bulgur, 1 kg",
+     "for": [
+      "Mittag"
+     ]
+    },
+    {
+     "item": "Haferflocken, 500 g",
+     "for": [
+      "Frühstück"
+     ]
+    }
    ],
    "Gemüse & Obst": [
-    "TK-Pfannengemüse, 1 kg",
-    "TK-Zwiebeln, 1 Beutel",
-    "TK-Beeren, 2 Beutel",
-    "Bananen, 5–6 Stück",
-    "Knoblauch, 1 Knolle",
-    "Gehackte Tomaten, 2 Dosen",
-    "Kidneybohnen, 3 Dosen",
-    "Mais, 1 Dose"
+    {
+     "item": "TK-Pfannengemüse, 1 kg",
+     "for": [
+      "Mittag"
+     ]
+    },
+    {
+     "item": "TK-Zwiebeln, 1 Beutel",
+     "for": [
+      "Abend"
+     ]
+    },
+    {
+     "item": "TK-Beeren, 2 Beutel",
+     "for": [
+      "Frühstück"
+     ]
+    },
+    {
+     "item": "Bananen, 5–6 Stück",
+     "for": [
+      "Shake"
+     ]
+    },
+    {
+     "item": "Knoblauch, 1 Knolle",
+     "for": [
+      "Mittag"
+     ]
+    },
+    {
+     "item": "Gehackte Tomaten, 2 Dosen",
+     "for": [
+      "Abend"
+     ]
+    },
+    {
+     "item": "Kidneybohnen, 3 Dosen",
+     "for": [
+      "Abend"
+     ]
+    },
+    {
+     "item": "Mais, 1 Dose",
+     "for": [
+      "Abend"
+     ]
+    }
    ],
    "Sonstiges": [
-    "Milch, 2–3 l",
-    "Tomatenmark, 1 Tube",
-    "Gemüsebrühe (halal), Würfel",
-    "Paprikapulver, Kreuzkümmel, Chili",
-    "Öl"
+    {
+     "item": "Milch, 2–3 l",
+     "for": [
+      "Shake"
+     ]
+    },
+    {
+     "item": "Tomatenmark, 1 Tube",
+     "for": [
+      "Abend"
+     ]
+    },
+    {
+     "item": "Gemüsebrühe (halal), Würfel",
+     "for": [
+      "Mittag"
+     ]
+    },
+    {
+     "item": "Paprikapulver, Kreuzkümmel, Chili",
+     "for": [
+      "Mittag",
+      "Abend"
+     ]
+    },
+    {
+     "item": "Öl",
+     "for": [
+      "Mittag",
+      "Abend"
+     ]
+    }
    ]
   },
   "dishes": [
