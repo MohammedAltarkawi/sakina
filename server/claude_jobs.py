@@ -237,7 +237,13 @@ Schreib die Prep-Schritte und die Einkaufsliste KOMPLETT NEU für beide Prep-Ger
     dishes[keep_i], dishes[swap_i] = keep_name, new_name
     p["dishes"] = dishes
     p["title"] = f"{dishes[0]} & {dishes[1]}"
-    p.update({"created": cur.get("created") or iso(today()), "validFrom": cur.get("validFrom"), "source": "claude", "revisedOf": cur.get("dbId")})
+    # Fr–So wird immer für die KOMMENDE Woche geplant (Sa einkaufen, So kochen).
+    t = today()
+    next_mon = iso(monday(t) + dt.timedelta(days=7))
+    valid_from = cur.get("validFrom") or iso(monday(t))
+    if t.weekday() >= 4 and valid_from < next_mon:
+        valid_from = next_mon
+    p.update({"created": iso(t), "validFrom": valid_from, "source": "claude", "revisedOf": cur.get("dbId")})
     with db.tx() as c:
         if reason == "dislike" and old_name:
             c.execute("INSERT INTO dishes(name,disliked,source,created_at) VALUES(?,1,'user',?) ON CONFLICT(name) DO UPDATE SET disliked=1, fav=0",

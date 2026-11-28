@@ -91,7 +91,7 @@ Vorgeschichte: Meniskus (Knie), Bandscheibe (Rücken), aktuell Schulterbeschwerd
 
 ## Meal Prep
 - Kein „Heute gegessen?“-Abhaken mehr (vom Nutzer nicht gewünscht). Das Feld `eaten` bleibt in alten Daten, wird aber nicht mehr angezeigt oder an Claude gegeben.
-- „🔄 Anderes Gericht“ pro Mittag/Abend → Job `dish` (`{slot, reason:'other'|'dislike', wish}`): nur dieses Gericht neu, das andere sowie Frühstück/Shake übernimmt der Server **exakt**, Prep + Einkauf neu, Abgehaktes bleibt. `dislike` setzt `dishes.disliked=1` und streicht es aus den Favoriten. Wochenplan und Tausch bekommen die Liste „mag er nicht“.
+- „🔄 Anderes Gericht“ pro Mittag/Abend → Job `dish` (`{slot, reason:'other'|'dislike', wish}`): nur dieses Gericht neu, das andere sowie Frühstück/Shake übernimmt der Server **exakt**. Fr–So setzt der Tausch `validFrom` auf den **nächsten Montag** (Sa einkaufen, So kochen); die App zeigt immer „Diese Woche“ bzw. „Für nächste Woche“, Prep + Einkauf neu, Abgehaktes bleibt. `dislike` setzt `dishes.disliked=1` und streicht es aus den Favoriten. Wochenplan und Tausch bekommen die Liste „mag er nicht“.
 
 ## Release-Checkliste (bei jeder Änderung)
 1. `APP_VERSION` in `app.js` hochzählen (steht unter ⚙️ ganz unten).

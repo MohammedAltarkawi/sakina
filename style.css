@@ -286,3 +286,5 @@ details summary { cursor: pointer; font-weight: 700; min-height: 44px; display: 
 .warn-tag { display: inline-block; font-size: .78rem; font-weight: 700; background: var(--butter-light); color: #6A4E00; border-radius: 8px; padding: 0 6px; }
 :root[data-theme=dark] .warn-tag { color: var(--butter); }
 .report { white-space: pre-wrap; font-family: 'Nunito', sans-serif; font-size: .88rem; background: var(--bg); border-radius: 12px; padding: 10px; }
+
+.muted-badge { background: var(--g-light); color: var(--g-dark); }

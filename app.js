@@ -1,7 +1,7 @@
 'use strict';
 /* Sakina – App-Logik */
 
-const APP_VERSION = 'v8 · Health per Kurzbefehl';
+const APP_VERSION = 'v9 · Plan für die kommende Woche';
 
 /* ---------- Helfer ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -830,7 +830,11 @@ function renderMeal() {
   let h = '';
 
   const sum = plan.meals.reduce((n, m) => n + proteinOf(m), 0);
-  const valid = plan.validFrom && plan.validFrom > today() ? `<p class="badge">Gilt ab ${fmtShort(plan.validFrom)}</p>` : '';
+  // Klar anzeigen, für welche Woche der Plan ist. Fr–So geht es um die kommende Woche.
+  const nextMon = addDays(mondayOf(today()), 7), weekend = dow(today()) >= 4;
+  const forNext = plan.validFrom && plan.validFrom >= nextMon;
+  const valid = forNext ? `<p class="badge">Für nächste Woche · ab ${fmtShort(plan.validFrom)}</p>`
+    : `<p class="badge muted-badge">Diese Woche</p>${weekend ? `<p class="note-box">Wochenende: Für nächste Woche gibt es noch keinen Plan. ${serverHasClaude() ? 'Tipp unten auf „Neuen Wochenplan erstellen“, dann kannst du heute einkaufen und morgen kochen. Mit „🔄 Anderes Gericht“ wird ebenfalls direkt der Plan für nächste Woche gemacht.' : 'Tipp unten auf „Neuen Wochenplan erstellen“.'}</p>` : ''}`;
   h += `<section class="card"><h3>Was es diese Woche gibt</h3><p class="plan-title">${esc(plan.title)}</p>${valid}`;
   plan.meals.forEach((m, i) => {
     const slotIcon = /früh/i.test(m.slot) ? '🌅' : /mittag/i.test(m.slot) ? '☀️' : /abend/i.test(m.slot) ? '🌙' : '🥤';
