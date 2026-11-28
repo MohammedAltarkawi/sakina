@@ -1,7 +1,7 @@
 'use strict';
 /* Sakina – App-Logik */
 
-const APP_VERSION = 'v9 · Plan für die kommende Woche';
+const APP_VERSION = 'v10 · Plan-Macher';
 
 /* ---------- Helfer ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -38,7 +38,7 @@ const db = {
   },
 };
 const settings = () => Object.assign({ name: 'Mohammed', provider: 'anthropic', apiKey: '', model: '', baseUrl: '', theme: 'auto', serverToken: '' }, db.get('settings', {}));
-const LOCAL_ONLY = ['srv']; // Gerätestatus, kommt nicht ins Backup
+const LOCAL_ONLY = ['srv', 'uiOpen']; // Gerätestatus, kommt nicht ins Backup
 const hasAI = () => !!settings().apiKey;
 const dayDoc = (d = today()) => Object.assign({ scales: {}, proud: '', soul: null, soulWhat: '', water: 0, eaten: {} }, db.get('d_' + d, {}));
 const saveDay = (doc, d = today()) => db.set('d_' + d, doc);
@@ -824,67 +824,107 @@ function closeOverlay() {
    TAB MEAL PREP
    ================================================================ */
 const proteinOf = m => num(String(m.protein ?? '').match(/\d+(?:[.,]\d+)?/)?.[0]) || 0;
+/* ---------- Aufklappbare Abschnitte (Zustand wird auf dem Gerät gemerkt) ---------- */
+function fold(id, title, body, defOpen = true) {
+  const st = db.get('uiOpen', {});
+  const open = st[id] ?? defOpen;
+  return `<details class="card fold" id="${id}" ${open ? 'open' : ''}><summary><h3>${title}</h3></summary><div class="fold-body">${body}</div></details>`;
+}
+
 function renderMeal() {
-  const plan = db.get('plan') || START_PLAN, doc = dayDoc(), favs = db.get('favs', []), shop = db.get('shop', { checked: {} });
-  // „Heute gegessen?“ zum Abhaken wurde auf Wunsch entfernt (alte Einträge bleiben in den Daten).
+  const plan = db.get('plan') || START_PLAN, favs = db.get('favs', []), shop = db.get('shop', { checked: {} });
+  const thisMon = mondayOf(today()), nextMon = addDays(thisMon, 7), weekend = dow(today()) >= 4;
+  const targetWeek = weekend ? nextMon : thisMon;
   let h = '';
 
+  // 1. Plan-Macher (oben): Entwurf → einzeln tauschen, bis du zufrieden bist → übernehmen
+  h += fold('m-planner', `🧑‍🍳 Plan-Macher <span class="badge inline">Woche ab ${fmtShort(targetWeek)}</span>`, plannerBody(targetWeek, favs), true);
+
+  // 2. Was es gibt (aktiver Plan)
   const sum = plan.meals.reduce((n, m) => n + proteinOf(m), 0);
-  // Klar anzeigen, für welche Woche der Plan ist. Fr–So geht es um die kommende Woche.
-  const nextMon = addDays(mondayOf(today()), 7), weekend = dow(today()) >= 4;
   const forNext = plan.validFrom && plan.validFrom >= nextMon;
-  const valid = forNext ? `<p class="badge">Für nächste Woche · ab ${fmtShort(plan.validFrom)}</p>`
-    : `<p class="badge muted-badge">Diese Woche</p>${weekend ? `<p class="note-box">Wochenende: Für nächste Woche gibt es noch keinen Plan. ${serverHasClaude() ? 'Tipp unten auf „Neuen Wochenplan erstellen“, dann kannst du heute einkaufen und morgen kochen. Mit „🔄 Anderes Gericht“ wird ebenfalls direkt der Plan für nächste Woche gemacht.' : 'Tipp unten auf „Neuen Wochenplan erstellen“.'}</p>` : ''}`;
-  h += `<section class="card"><h3>Was es diese Woche gibt</h3><p class="plan-title">${esc(plan.title)}</p>${valid}`;
-  plan.meals.forEach((m, i) => {
+  const weekLabel = forNext ? `ab ${fmtShort(plan.validFrom)}` : 'diese Woche';
+  let cur = `<p class="plan-title">${esc(plan.title)}</p>`;
+  plan.meals.forEach(m => {
     const slotIcon = /früh/i.test(m.slot) ? '🌅' : /mittag/i.test(m.slot) ? '☀️' : /abend/i.test(m.slot) ? '🌙' : '🥤';
     const favIdx = /mittag/i.test(m.slot) ? 0 : /abend/i.test(m.slot) ? 1 : -1;
     const dish = favIdx >= 0 ? (plan.dishes?.[favIdx] || m.what) : null;
     const isFav = dish && favs.includes(dish);
-    h += `<div class="meal"><div class="meal-head"><b>${slotIcon} ${esc(m.slot)}</b><span class="muted small">${esc(m.time || '')}</span>
+    cur += `<div class="meal"><div class="meal-head"><b>${slotIcon} ${esc(m.slot)}</b><span class="muted small">${esc(m.time || '')}</span>
       ${dish ? `<button class="star ${isFav ? 'on' : ''}" data-act="fav" data-n="${esc(dish)}" aria-pressed="${!!isFav}" aria-label="${isFav ? 'Aus Lieblingsgerichten entfernen' : 'Als Lieblingsgericht merken'}">${isFav ? '★' : '☆'}</button>` : ''}</div>
-      <p>${esc(m.what)}</p>${proteinOf(m) ? `<p class="protein">💪 ca. ${proteinOf(m)} g Protein</p>` : ''}
-      ${favIdx >= 0 ? dishSwapUI(favIdx, dish, favs) : ''}</div>`;
+      <p>${esc(m.what)}</p>${proteinOf(m) ? `<p class="protein">💪 ca. ${proteinOf(m)} g Protein</p>` : ''}</div>`;
   });
-  h += `<p class="protein-sum">Zusammen am Tag: 💪 ca. ${sum} g Protein</p>`;
-  if (plan.fruit) h += `<p class="info">🍓 ${esc(plan.fruit)}</p>`;
-  if (plan.note) h += `<p class="info">🧊 ${esc(plan.note)}</p>`;
-  h += `</section>`;
+  cur += `<p class="protein-sum">Zusammen am Tag: 💪 ca. ${sum} g Protein</p>`;
+  if (plan.fruit) cur += `<p class="info">🍓 ${esc(plan.fruit)}</p>`;
+  if (plan.note) cur += `<p class="info">🧊 ${esc(plan.note)}</p>`;
+  if (weekend && !forNext) cur += `<p class="note-box">Das ist noch der Plan von dieser Woche. Für nächste Woche oben im Plan-Macher planen und übernehmen.</p>`;
+  h += fold('m-current', `🍲 Was es gibt <span class="badge inline ${forNext ? '' : 'muted-badge'}">${weekLabel}</span>`, cur, true);
 
-  h += `<section class="card"><h3>Prep-Tag</h3><ol class="prep">${plan.prep.map(p =>
-    `<li><p>${esc(p.step)}</p>${p.tools ? `<span class="tools">🍳 ${esc(p.tools)}</span>` : ''}</li>`).join('')}</ol></section>`;
+  // 3. Kochschritte
+  h += fold('m-prep', '🔪 Kochschritte', `<ol class="prep">${plan.prep.map(p =>
+    `<li><p>${esc(p.step)}</p>${p.tools ? `<span class="tools">🍳 ${esc(p.tools)}</span>` : ''}</li>`).join('')}</ol>`, false);
 
-  h += `<section class="card"><h3>Einkaufsliste</h3><p class="small muted">Fleisch bitte halal-zertifiziert.</p>${Object.entries(plan.shop || {}).map(([g, items]) =>
-    `<h4>${esc(g)}</h4><ul class="checks shop">${items.map(it => { const key = g + '|' + it; return `<li><label class="check"><input type="checkbox" data-act="shop" data-k="${esc(key)}" ${shop.checked?.[key] ? 'checked' : ''}><span>${esc(it)}</span></label></li>`; }).join('')}</ul>`).join('')}</section>`;
+  // 4. Einkaufsliste
+  const total = Object.values(plan.shop || {}).reduce((n, a) => n + a.length, 0);
+  const done = Object.entries(plan.shop || {}).reduce((n, [g, a]) => n + a.filter(it => shop.checked?.[g + '|' + it]).length, 0);
+  h += fold('m-shop', `🛒 Einkaufsliste <span class="badge inline muted-badge">${done}/${total}</span>`, `<p class="small muted">Fleisch bitte halal-zertifiziert.</p>${Object.entries(plan.shop || {}).map(([g, items]) =>
+    `<h4>${esc(g)}</h4><ul class="checks shop">${items.map(it => { const key = g + '|' + it; return `<li><label class="check"><input type="checkbox" data-act="shop" data-k="${esc(key)}" ${shop.checked?.[key] ? 'checked' : ''}><span>${esc(it)}</span></label></li>`; }).join('')}</ul>`).join('')}`, true);
 
-  h += `<section class="card"><h3>Nächster Wochenplan</h3>
-    <label class="lbl">Was hast du noch zuhause?<textarea data-inp="pantry" rows="2" placeholder="z. B. halbe Packung Nudeln, 2 Dosen Kichererbsen">${esc(db.get('pantry', '') || '')}</textarea></label>
-    <label class="lbl">Worauf hast du Lust?<textarea data-inp="wish" rows="2" placeholder="z. B. was mit Kartoffeln, gern orientalisch">${esc(db.get('wish', '') || '')}</textarea></label>
-    <button class="btn primary wide" data-act="newPlan" ${S.loadingPlan || S.jobs.plan ? 'disabled' : ''}>${S.loadingPlan || S.jobs.plan ? 'Plan wird gekocht … 🍲 (bis zu 2 Min)' : 'Neuen Wochenplan erstellen'}</button>
-    <p class="small muted">${serverHasClaude() ? 'Claude auf deinem Server plant mit deinem Verlauf, Vorrat und Lieblingsgerichten. Freitags kommt automatisch ein neuer Plan.' : hasAI() ? 'Freitag bis Sonntag erstellt, gilt der Plan für die kommende Woche.' : 'Dafür brauchst du einen KI-Schlüssel (⚙️). Bis dahin gilt der Startplan.'}</p></section>`;
-
-  h += planHistoryCard();
-  h += `<section class="card"><h3>Lieblingsgerichte ★</h3>${favs.length ? `<ul class="favs">${favs.map(f =>
-    `<li><span>★ ${esc(f)}</span><button class="x" data-act="favDel" data-n="${esc(f)}" aria-label="${esc(f)} entfernen">✕</button></li>`).join('')}</ul><p class="small muted">Fließen ab und zu in neue Pläne ein.</p>` : '<p class="muted">Tipp auf ☆ bei Mittag oder Abend, um ein Gericht zu merken.</p>'}</section>`;
+  // 5. Lieblinge + Verlauf
+  h += fold('m-favs', `★ Lieblingsgerichte ${favs.length ? `<span class="badge inline muted-badge">${favs.length}</span>` : ''}`, favs.length ? `<ul class="favs">${favs.map(f =>
+    `<li><span>★ ${esc(f)}</span><button class="x" data-act="favDel" data-n="${esc(f)}" aria-label="${esc(f)} entfernen">✕</button></li>`).join('')}</ul><p class="small muted">Fließen ab und zu in neue Vorschläge ein.</p>` : '<p class="muted">Tipp auf ☆ bei Mittag oder Abend, um ein Gericht zu merken.</p>', false);
+  const hist = planHistoryCard();
+  if (hist) h += fold('m-history', '📚 Frühere Pläne', hist, false);
   return h;
 }
 
-/* Ein einzelnes Gericht austauschen (Claude auf dem Server). Das andere bleibt. */
+function plannerBody(targetWeek, favs) {
+  const extras = `<details class="sub" id="m-extras"><summary class="small">Vorrat & Wünsche</summary>
+    <label class="lbl">Was hast du noch zuhause?<textarea data-inp="pantry" rows="2" placeholder="z. B. halbe Packung Nudeln, 2 Dosen Kichererbsen">${esc(db.get('pantry', '') || '')}</textarea></label>
+    <label class="lbl">Worauf hast du Lust?<textarea data-inp="wish" rows="2" placeholder="z. B. was mit Kartoffeln, gern orientalisch">${esc(db.get('wish', '') || '')}</textarea></label></details>`;
+  // Ohne Claude auf dem Server: alter Weg (KI-Schlüssel), ganzer Plan auf einmal
+  if (!serverHasClaude()) {
+    return `<p class="small muted">${hasAI() ? 'Erstellt den ganzen Plan auf einmal (KI-Schlüssel).' : 'Für Vorschläge brauchst du Claude auf deinem Server oder einen KI-Schlüssel (⚙️).'}</p>${extras}
+      <button class="btn primary wide" data-act="newPlan" ${S.loadingPlan || !hasAI() ? 'disabled' : ''}>${S.loadingPlan ? 'Plan wird gekocht … 🍲' : 'Neuen Wochenplan erstellen'}</button>`;
+  }
+  const d = db.get('planDraft');
+  const valid = d && d.week === targetWeek && Array.isArray(d.dishes) && d.dishes.length >= 2;
+  if (S.jobs.plan) return `<p class="loading">Claude überlegt sich zwei Gerichte für die Woche ab ${fmtShort(targetWeek)} … (ca. 30 Sek.)</p>`;
+  if (S.jobs.finalize) return `<p class="loading">Claude schreibt Kochschritte und Einkaufsliste … (1–2 Min)</p>`;
+  if (!valid) {
+    return `<p>Hol dir einen Vorschlag für die Woche ab <b>${fmtShort(targetWeek)}</b>. Danach kannst du <b>jedes Gericht einzeln</b> tauschen, so oft du willst. Erst wenn du zufrieden bist, machst du daraus Kochschritte und Einkaufsliste.</p>
+      ${extras}<button class="btn primary wide" data-act="draftNew">Vorschlag holen</button>`;
+  }
+  if (d.accepted && !S.reopenDraft) {
+    return `<p>✅ <b>Übernommen</b> für die Woche ab ${fmtShort(d.week)}:</p><ul class="tips"><li>☀️ ${esc(d.dishes[0].name)}</li><li>🌙 ${esc(d.dishes[1].name)}</li></ul>
+      <p class="small muted">Kochschritte und Einkaufsliste stehen unten.</p>
+      <div class="row"><button class="btn small" data-act="draftReopen">Nochmal ändern</button><button class="link-btn" data-act="draftNew">Ganz neuer Vorschlag</button></div>`;
+  }
+  let b = `<p class="small muted">Tausch einzeln, bis du zufrieden bist${d.rounds ? ` · ${d.rounds}× getauscht` : ''}.</p>`;
+  d.dishes.forEach((x, i) => {
+    b += `<div class="meal draft-dish"><div class="meal-head"><b>${i === 0 ? '☀️ Mittag' : '🌙 Abend'}</b>${x.protein ? `<span class="protein small">💪 ca. ${x.protein} g</span>` : ''}</div>
+      <p><b>${esc(x.name)}</b></p><p class="small">${esc(x.what)}</p>${dishSwapUI(i, x.name, favs)}</div>`;
+  });
+  b += `<button class="btn primary wide" data-act="draftFinalize" ${S.jobs.dish ? 'disabled' : ''}>✅ So nehmen · Kochschritte & Einkaufsliste machen</button>
+    <div class="row">${extras}</div>
+    <button class="link-btn" data-act="draftNew" ${S.jobs.dish ? 'disabled' : ''}>Beide neu vorschlagen</button>`;
+  return b;
+}
+
+/* Ein einzelnes Gericht im Entwurf tauschen (Claude auf dem Server). Das andere bleibt. */
 function dishSwapUI(idx, dish, favs) {
-  if (!serverHasClaude()) return '';
   const slot = idx === 0 ? 'mittag' : 'abend';
-  if (S.jobs.dish && S.dishSwap === idx) return `<p class="loading">Claude sucht ein neues ${idx === 0 ? 'Mittag' : 'Abend'}-Gericht, das zu deinem anderen passt … (bis zu 2 Min)</p>`;
+  if (S.jobs.dish && S.dishSwap === idx) return `<p class="loading">Claude sucht ein neues ${idx === 0 ? 'Mittag' : 'Abend'}-Gericht … (ca. 30 Sek.)</p>`;
   if (S.dishSwap !== idx) return `<button class="link-btn" data-act="dishSwapOpen" data-i="${idx}" ${S.jobs.dish ? 'disabled' : ''}>🔄 Anderes Gericht</button>`;
   const reason = S.dishReason || 'other';
   const otherFavs = favs.filter(f => f !== dish).slice(0, 6);
   return `<div class="picker"><p class="small"><b>Warum raus?</b></p><div class="chips">
       <button class="chip ${reason === 'other' ? 'on' : ''}" data-act="dishReason" data-r="other" aria-pressed="${reason === 'other'}">Lust auf was anderes</button>
       <button class="chip ${reason === 'dislike' ? 'on' : ''}" data-act="dishReason" data-r="dislike" aria-pressed="${reason === 'dislike'}">Mag ich nicht</button></div>
-    ${reason === 'dislike' ? '<p class="small muted">Dann schlägt Claude es nicht wieder vor.</p>' : ''}
+    ${reason === 'dislike' ? '<p class="small muted">Dann schlägt Claude es nie wieder vor.</p>' : ''}
     <label class="lbl small">Worauf hast du Lust? <span class="muted">(optional)</span><input type="text" id="dishWish" placeholder="z. B. was mit Kartoffeln, oder: Linsen-Curry"></label>
     ${otherFavs.length ? `<p class="small muted">Oder ein Lieblingsgericht:</p><div class="chips">${otherFavs.map(f => `<button class="chip" data-act="dishFav" data-n="${esc(f)}">★ ${esc(f)}</button>`).join('')}</div>` : ''}
-    <div class="row"><button class="btn primary small" data-act="dishSwapGo" data-slot="${slot}">Neues Gericht holen</button><button class="link-btn" data-act="dishSwapClose">Abbrechen</button></div>
-    <p class="small muted">Das andere Gericht bleibt. Prep-Schritte und Einkaufsliste werden passend neu gemacht, schon Abgehaktes bleibt abgehakt.</p></div>`;
+    <div class="row"><button class="btn primary small" data-act="dishSwapGo" data-slot="${slot}">Neues Gericht holen</button><button class="link-btn" data-act="dishSwapClose">Abbrechen</button></div></div>`;
 }
 
 function normalizePlan(j) {
@@ -1156,6 +1196,9 @@ const ACT = {
   fav(b) { const f = db.get('favs', []), n = b.dataset.n, i = f.indexOf(n); if (i >= 0) f.splice(i, 1); else f.push(n); db.set('favs', f); render(); },
   favDel(b) { db.set('favs', db.get('favs', []).filter(x => x !== b.dataset.n)); render(); },
   newPlan() { generatePlan(); },
+  async draftNew() { flushAll(); S.reopenDraft = true; S.dishSwap = null; await runServerJob('plan'); },
+  draftReopen() { S.reopenDraft = true; render(); },
+  async draftFinalize() { S.dishSwap = null; const ok = await runServerJob('finalize'); if (ok) { S.reopenDraft = false; const st = db.get('uiOpen', {}); st['m-shop'] = true; db.set('uiOpen', st); render(); } },
   dishSwapOpen(b) { S.dishSwap = +b.dataset.i; S.dishReason = 'other'; render(); setTimeout(() => $('#dishWish')?.focus(), 30); },
   dishSwapClose() { S.dishSwap = null; render(); },
   dishReason(b) { const w = $('#dishWish')?.value || ''; S.dishReason = b.dataset.r; render(); const el = $('#dishWish'); if (el) el.value = w; },
@@ -1251,6 +1294,11 @@ function init() {
   });
   view.addEventListener('change', e => { const b = e.target; if (b.matches('input[type=checkbox][data-act]')) ACT[b.dataset.act]?.(b, e); });
   view.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el) INP[el.dataset.inp]?.(el, e); });
+  // Auf/Zu der Abschnitte merken (nur auf diesem Gerät)
+  view.addEventListener('toggle', e => {
+    const d = e.target; if (!d.matches?.('details.fold') || !d.id) return;
+    const st = db.get('uiOpen', {}); if (st[d.id] === d.open) return; st[d.id] = d.open; db.set('uiOpen', st);
+  }, true);
   $$('.tabbar button').forEach(b => b.addEventListener('click', () => go(b.dataset.tab)));
   $('#btnSettings').addEventListener('click', openSettings);
 

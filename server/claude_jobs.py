@@ -5,7 +5,9 @@ Claude (Claude Code im Terminal, mit deinem Abo angemeldet) wird OHNE Werkzeuge 
 leeren Ordner gestartet. Der Server holt die nötigen Daten aus der Datenbank, gibt sie Claude
 als Text mit, prüft die JSON-Antwort und schreibt erst dann in die Datenbank.
 
-Jobs:   plan       neuer Meal-Prep-Wochenplan
+Jobs:   plan       Entwurf: 2 Gerichtsideen für die Zielwoche (Fr–So: kommende Woche)
+        dish       im Entwurf ein Gericht tauschen (Argument: {"slot","reason","wish"})
+        finalize   Entwurf übernehmen: Kochschritte + Einkaufsliste → aktiver Plan
         analysis   Wochen-Auswertung (letzte 7 Tage)
         exercises  Übungs-Check, schlägt neue Übungen vor (du bestätigst in der App)
         fact       Fakt des Tages (Thema als Argument)
@@ -31,7 +33,7 @@ import sync  # noqa: E402
 HERE = Path(__file__).resolve().parent
 PROMPTS = HERE / "prompts"
 TIMEOUT = int(os.environ.get("SAKINA_CLAUDE_TIMEOUT", "300"))
-JOBS = ("plan", "analysis", "exercises", "fact", "dish")
+JOBS = ("plan", "analysis", "exercises", "fact", "dish", "finalize")
 TOPICS = {"darm": "Darm", "haut": "Haut", "stress": "Stress", "schlaf": "Schlaf", "immun": "Immunsystem",
           "muskeln": "Muskeln & Erholung", "essen": "Essen", "haus": "Hausmittel", "kopf": "Kopf & Entspannung"}
 _running = set()
@@ -149,7 +151,7 @@ def exercise_progress(since):
 
 
 # ------------------------------------------------------------------ Job: Wochenplan
-def job_plan(trigger="app"):
+def job_fullplan(trigger="app"):
     t = today()
     valid_from = monday(t) + dt.timedelta(days=7) if t.weekday() >= 4 else monday(t)
     recent = rows("SELECT title, created_on FROM meal_plans ORDER BY id DESC LIMIT 6")
@@ -181,86 +183,132 @@ Gym-Tage in den letzten 14 Tagen: {gym_days}."""
     return f"plan:{pid}"
 
 
-# ------------------------------------------------------------------ Job: ein Gericht austauschen
+# ------------------------------------------------------------------ Plan-Macher: Entwurf → tauschen → übernehmen
+# Ablauf: Entwurf (nur 2 Gerichte, schnell) → einzelne Gerichte so oft tauschen, bis er zufrieden ist
+#         → „Übernehmen“ (finalize) macht Kochschritte + Einkaufsliste und daraus den aktiven Plan.
+def target_week(t=None):
+    """Fr–So: kommende Woche (Sa einkaufen, So kochen). Mo–Do: laufende Woche."""
+    t = t or today()
+    return iso(monday(t) + dt.timedelta(days=7)) if t.weekday() >= 4 else iso(monday(t))
+
+
+def _food_context():
+    return {
+        "favs": [r["name"] for r in rows("SELECT name FROM dishes WHERE fav=1")],
+        "disliked": [r["name"] for r in rows("SELECT name FROM dishes WHERE disliked>0")],
+        "recent": [r["name"] for r in rows("SELECT name FROM dishes WHERE last_planned IS NOT NULL ORDER BY last_planned DESC LIMIT 12")],
+        "pantry": (sync.get_doc("pantry", "") or "").strip(),
+        "wish": (sync.get_doc("wish", "") or "").strip(),
+    }
+
+
+def _dish_obj(d, slot):
+    if not isinstance(d, dict) or not str(d.get("name", "")).strip():
+        raise JobError("Gericht ohne Namen")
+    n = re.search(r"\d+", str(d.get("protein", "")))
+    out = {"slot": slot, "name": str(d["name"]).strip()[:80], "what": str(d.get("what") or d["name"]).strip()[:300],
+           "protein": int(n.group()) if n else 0}
+    low = json.dumps(out, ensure_ascii=False).lower()
+    for bad in ("schwein", "speck", "bacon", "gelatine", "wein ", "bier", "alkohol", "kalorien", "kcal"):
+        if bad in low:
+            raise JobError(f"Gericht enthält „{bad.strip()}“ – verworfen")
+    return out
+
+
+def job_draft(trigger="app", arg=None):
+    """Neuer Entwurf: zwei Gerichtsideen für die Zielwoche (schnell, ohne Kochschritte)."""
+    ctx = _food_context()
+    week = target_week()
+    use_fav = bool(ctx["favs"]) and today().toordinal() % 3 == 0
+    user = f"""Woche ab {week}. Schlage zwei Prep-Gerichte vor: eins für Mittag, eins für Abend.
+Lieblingsgerichte: {'; '.join(ctx['favs']) or 'noch keine'}. {'Eins davon darf diesmal (gern abgewandelt) dabei sein.' if use_fav else 'Lieber neue Gerichte; die Lieblinge zeigen, was ihm schmeckt.'}
+Mag er NICHT: {'; '.join(ctx['disliked']) or 'nichts bekannt'}
+Zuletzt gekocht (lieber nicht): {'; '.join(ctx['recent']) or '–'}
+Noch zuhause (gern verbrauchen): {ctx['pantry'] or 'nichts angegeben'}
+Worauf er Lust hat: {ctx['wish'] or 'keine Vorgabe'}
+
+JSON-Form: {{"dishes":[{{"slot":"Mittag","name":"kurzer Name","what":"1 Satz Beschreibung mit Beilage","protein":45}},{{"slot":"Abend","name":"…","what":"…","protein":45}}]}}"""
+    j = run_claude(prompt("draft"), user)
+    ds = j.get("dishes") if isinstance(j, dict) else None
+    if not isinstance(ds, list) or len(ds) < 2:
+        raise JobError("Entwurf unvollständig")
+    draft = {"week": week, "dishes": [_dish_obj(ds[0], "Mittag"), _dish_obj(ds[1], "Abend")], "created": db.now_ms(), "rounds": 0}
+    with db.tx() as c:
+        sync.put_doc(c, "planDraft", draft)
+    return "draft"
+
+
 def job_dish(trigger="app", arg=None):
-    """Tauscht NUR das Mittag- oder Abendgericht aus. Das andere bleibt, Prep und Einkauf werden neu gemacht."""
+    """Tauscht im Entwurf NUR ein Gericht (Mittag oder Abend). Schnell, ohne Kochschritte."""
     arg = arg if isinstance(arg, dict) else {}
-    slot = "abend" if str(arg.get("slot", "")).lower().startswith("abend") else "mittag"
-    swap_i, keep_i = (0, 1) if slot == "mittag" else (1, 0)
-    cur = sync.get_doc("plan")
-    if not isinstance(cur, dict) or not isinstance(cur.get("meals"), list):
-        raise JobError("Es gibt noch keinen Wochenplan zum Anpassen")
-    old_dishes = (cur.get("dishes") or []) + ["", ""]
-    meal_idx = {k: i for i, m in enumerate(cur["meals"]) for k in ("mittag", "abend") if re.search(k, m.get("slot", ""), re.I)}
-    if "mittag" not in meal_idx or "abend" not in meal_idx:
-        raise JobError("Plan hat kein Mittag/Abend")
-    keep_slot = "abend" if slot == "mittag" else "mittag"
-    keep_meal = cur["meals"][meal_idx[keep_slot]]
-    old_name, keep_name = old_dishes[swap_i] or cur["meals"][meal_idx[slot]].get("what", ""), old_dishes[keep_i] or keep_meal.get("what", "")
+    idx = 1 if str(arg.get("slot", "")).lower().startswith("abend") else 0
+    draft = sync.get_doc("planDraft")
+    if not isinstance(draft, dict) or len(draft.get("dishes") or []) < 2:
+        raise JobError("Es gibt noch keinen Entwurf. Erst „Vorschlag holen“.")
+    old, other = draft["dishes"][idx], draft["dishes"][1 - idx]
     reason = arg.get("reason")
     wish = str(arg.get("wish") or "").strip()[:300]
-    pantry = sync.get_doc("pantry", "") or ""
-    favs = [r["name"] for r in rows("SELECT name FROM dishes WHERE fav=1")]
-    disliked = [r["name"] for r in rows("SELECT name FROM dishes WHERE disliked>0")]
-    recent = [r["name"] for r in rows("SELECT name FROM dishes WHERE last_planned IS NOT NULL ORDER BY last_planned DESC LIMIT 10")]
-    label = "Mittag" if slot == "mittag" else "Abend"
-    user = f"""Der aktuelle Wochenplan soll angepasst werden. Tausche NUR das {label}-Gericht aus.
+    ctx = _food_context()
+    rejected = list(dict.fromkeys((draft.get("rejected") or []) + [old["name"]]))
+    label = old["slot"]
+    user = f"""Tausche NUR das {label}-Gericht im Entwurf für die Woche ab {draft.get('week')}.
+Bleibt: {other['slot']}: „{other['name']}“ – {other['what']}
+Raus: „{old['name']}“{' (er mag es nicht)' if reason == 'dislike' else ' (Lust auf was anderes)'}
+Das neue Gericht soll gut zum bleibenden passen (andere Beilage, möglichst andere Proteinquelle).
+Sein Wunsch: {wish or 'keine Vorgabe'}
+Diese Woche schon abgelehnt (nicht nochmal): {'; '.join(rejected)}
+Mag er NICHT: {'; '.join(ctx['disliked']) or 'nichts bekannt'}
+Zuletzt gekocht (lieber nicht): {'; '.join(ctx['recent']) or '–'}
+Lieblingsgerichte (Orientierung): {'; '.join(ctx['favs']) or '–'}
+Noch zuhause: {ctx['pantry'] or 'nichts angegeben'}
 
-BLEIBT GENAU SO (nicht ändern): {('Mittag' if keep_slot == 'mittag' else 'Abend')}: „{keep_name}“ – {keep_meal.get('what', '')}
-Frühstück und Shake bleiben wie bisher:
-{json.dumps([m for i, m in enumerate(cur['meals']) if i not in meal_idx.values()], ensure_ascii=False)}
-
-RAUS: „{old_name}“{' (er mag es nicht)' if reason == 'dislike' else ' (er hat Lust auf etwas anderes)'}.
-Das neue {label}-Gericht soll gut zum bleibenden Gericht passen: andere Beilage und möglichst andere Proteinquelle, damit die Woche abwechslungsreich ist.
-Sein Wunsch für das neue Gericht: {wish or 'keine Vorgabe'}
-Nicht nehmen: {'; '.join([old_name] + disliked) or '–'}
-Zuletzt gekocht (lieber nicht): {'; '.join(recent) or '–'}
-Lieblingsgerichte (zur Orientierung): {'; '.join(favs) or '–'}
-Was noch zuhause ist (verbrauchen, nicht einkaufen): {pantry.strip() or 'nichts angegeben'}
-
-Schreib die Prep-Schritte und die Einkaufsliste KOMPLETT NEU für beide Prep-Gerichte zusammen (+ Frühstück/Shake-Zutaten), mit denselben Küchen-Regeln (nie mehr Geräte gleichzeitig, als da sind). Gib den ganzen Plan im bekannten JSON-Format zurück; in "dishes" steht an Position {'1' if slot == 'mittag' else '2'} das neue Gericht."""
-    p = normalize_plan(run_claude(prompt("plan"), user))
-    # Das bleibende Gericht und Frühstück/Shake sicherheitshalber exakt übernehmen
-    new_idx = {k: i for i, m in enumerate(p["meals"]) for k in ("mittag", "abend") if re.search(k, m.get("slot", ""), re.I)}
-    if "mittag" not in new_idx or "abend" not in new_idx:
-        raise JobError("Antwort hat kein Mittag/Abend")
-    p["meals"][new_idx[keep_slot]] = dict(keep_meal)
-    for i, m in enumerate(cur["meals"]):
-        if i not in meal_idx.values():
-            j = next((k for k, n in enumerate(p["meals"]) if n.get("slot") == m.get("slot")), None)
-            if j is not None:
-                p["meals"][j] = dict(m)
-    new_name = p["dishes"][swap_i] if len(p["dishes"]) > swap_i else p["meals"][new_idx[slot]]["what"]
-    if new_name.strip().lower() == old_name.strip().lower():
-        raise JobError("Claude hat dasselbe Gericht nochmal vorgeschlagen")
-    dishes = ["", ""]
-    dishes[keep_i], dishes[swap_i] = keep_name, new_name
-    p["dishes"] = dishes
-    p["title"] = f"{dishes[0]} & {dishes[1]}"
-    # Fr–So wird immer für die KOMMENDE Woche geplant (Sa einkaufen, So kochen).
-    t = today()
-    next_mon = iso(monday(t) + dt.timedelta(days=7))
-    valid_from = cur.get("validFrom") or iso(monday(t))
-    if t.weekday() >= 4 and valid_from < next_mon:
-        valid_from = next_mon
-    p.update({"created": iso(t), "validFrom": valid_from, "source": "claude", "revisedOf": cur.get("dbId")})
+JSON-Form: {{"dish":{{"name":"kurzer Name","what":"1 Satz Beschreibung mit Beilage","protein":45}}}}"""
+    j = run_claude(prompt("draft"), user)
+    new = _dish_obj((j or {}).get("dish") if isinstance(j, dict) else None, label)
+    if new["name"].lower() in {r.lower() for r in rejected}:
+        raise JobError("Claude hat ein abgelehntes Gericht nochmal vorgeschlagen, bitte nochmal tippen")
     with db.tx() as c:
-        if reason == "dislike" and old_name:
+        if reason == "dislike":
             c.execute("INSERT INTO dishes(name,disliked,source,created_at) VALUES(?,1,'user',?) ON CONFLICT(name) DO UPDATE SET disliked=1, fav=0",
-                      (old_name, db.now_ms()))
-        pid = sync.store_plan(c, p, "claude", pantry=pantry, wish=wish)
+                      (old["name"], db.now_ms()))
+            favs = sync.get_doc("favs", []) or []
+            if old["name"] in favs:
+                sync.put_doc(c, "favs", [f for f in favs if f != old["name"]])
+        draft = sync.get_doc("planDraft") or draft
+        draft["dishes"][idx] = new
+        draft["rejected"] = rejected
+        draft["rounds"] = int(draft.get("rounds") or 0) + 1
+        sync.put_doc(c, "planDraft", draft)
+    return f"dish:{new['name']}"
+
+
+def job_finalize(trigger="app", arg=None):
+    """Aus den gewählten Gerichten den richtigen Plan machen: Kochschritte + Einkaufsliste → aktiver Plan."""
+    draft = sync.get_doc("planDraft")
+    if not isinstance(draft, dict) or len(draft.get("dishes") or []) < 2:
+        raise JobError("Kein Entwurf zum Übernehmen")
+    ctx = _food_context()
+    m, a = draft["dishes"][0], draft["dishes"][1]
+    user = f"""Erstelle den Wochenplan für die Woche ab {draft.get('week')} mit GENAU diesen zwei Prep-Gerichten (nicht ändern, nur ausarbeiten):
+- Mittag: „{m['name']}“ – {m['what']}
+- Abend: „{a['name']}“ – {a['what']}
+Frühstück (Skyr mit Haferflocken, abwandelbar) und Shake (Whey mit Milch) wie gewohnt.
+Was noch zuhause ist (verbrauchen, NICHT auf die Einkaufsliste): {ctx['pantry'] or 'nichts angegeben'}
+In "dishes" genau: ["{m['name']}", "{a['name']}"]."""
+    p = normalize_plan(run_claude(prompt("plan"), user))
+    p["dishes"] = [m["name"], a["name"]]
+    p["title"] = f"{m['name']} & {a['name']}"
+    p.update({"created": iso(today()), "validFrom": draft.get("week") or target_week(), "source": "claude"})
+    with db.tx() as c:
+        pid = sync.store_plan(c, p, "claude", pantry=ctx["pantry"], wish=ctx["wish"])
         p["dbId"] = pid
         sync.put_doc(c, "plan", p)
-        # schon abgehakte Einkäufe behalten, wenn sie noch auf der Liste stehen
-        old_checked = (sync.get_doc("shop", {}) or {}).get("checked", {}) or {}
-        still = {f"{g}|{it}" for g, items in p["shop"].items() for it in items}
-        sync.put_doc(c, "shop", {"checked": {k: v for k, v in old_checked.items() if k in still}})
+        sync.put_doc(c, "shop", {"checked": {}})
         hist = sync.get_doc("planHistory", []) or []
-        hist.append({"date": iso(today()), "title": p["title"], "dishes": p["dishes"], "dbId": pid, "revised": True})
+        hist.append({"date": iso(today()), "title": p["title"], "dishes": p["dishes"], "dbId": pid})
         sync.put_doc(c, "planHistory", hist[-20:])
-        if reason == "dislike":
-            sync.put_doc(c, "favs", [f for f in (sync.get_doc("favs", []) or []) if f != old_name])
-    return f"dish:{pid}"
+        sync.put_doc(c, "planDraft", {**draft, "accepted": pid, "acceptedAt": db.now_ms()})
+    return f"plan:{pid}"
 
 
 def normalize_plan(j):
@@ -443,8 +491,10 @@ def run_job(job, trigger="app", arg=None, reserved=False):
     with db.tx() as c:
         rid = c.execute("INSERT INTO ai_runs(job,trigger,status,started_at) VALUES(?,?,'running',?)", (job, trigger, db.now_ms())).lastrowid
     try:
-        fn = {"plan": job_plan, "analysis": job_analysis, "exercises": job_exercises, "fact": job_fact, "dish": job_dish}[job]
-        ref = fn(trigger, arg) if job in ("fact", "dish") else fn(trigger)
+        # "plan" macht seit dem Plan-Macher einen Entwurf (auch der Freitags-Timer)
+        fn = {"plan": job_draft, "analysis": job_analysis, "exercises": job_exercises, "fact": job_fact,
+              "dish": job_dish, "finalize": job_finalize}[job]
+        ref = fn(trigger, arg) if job in ("fact", "dish", "plan", "finalize") else fn(trigger)
         with db.tx() as c:
             c.execute("UPDATE ai_runs SET status='ok', finished_at=?, result_ref=? WHERE id=?", (db.now_ms(), ref, rid))
         return rid

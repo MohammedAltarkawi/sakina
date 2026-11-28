@@ -4,7 +4,7 @@
    Sobald der Server erreichbar ist, gehen offene Dokumente an /api/sync und
    Änderungen vom Server (neuer Plan, Analysen, Fakten, Katalog) kommen zurück. */
 
-const SYNC_SKIP = new Set(['settings', 'srv', 'catalog', 'syncmeta']);
+const SYNC_SKIP = new Set(['settings', 'srv', 'catalog', 'syncmeta', 'uiOpen']);
 const syncMeta = () => Object.assign({ t: {}, dirty: {}, seq: 0, init: false }, db.get('syncmeta', {}));
 const saveMeta = m => localStorage.setItem(P + 'syncmeta', JSON.stringify(m));
 let applyingRemote = false;
@@ -113,7 +113,7 @@ function applyCatalog() {
 
 /* ---------- Claude-Jobs auf dem Server ---------- */
 S.jobs = S.jobs || {};
-const JOB_LABEL = { plan: 'Wochenplan', analysis: 'Wochen-Analyse', exercises: 'Übungs-Check', fact: 'Fakt', dish: 'Neues Gericht' };
+const JOB_LABEL = { plan: 'Vorschlag', analysis: 'Wochen-Analyse', exercises: 'Übungs-Check', fact: 'Fakt', dish: 'Neues Gericht', finalize: 'Plan mit Einkaufsliste' };
 
 async function runServerJob(job, extra = {}) {
   if (S.jobs[job]) return false;

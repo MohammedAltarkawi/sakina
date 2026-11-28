@@ -288,3 +288,14 @@ details summary { cursor: pointer; font-weight: 700; min-height: 44px; display: 
 .report { white-space: pre-wrap; font-family: 'Nunito', sans-serif; font-size: .88rem; background: var(--bg); border-radius: 12px; padding: 10px; }
 
 .muted-badge { background: var(--g-light); color: var(--g-dark); }
+
+/* Aufklappbare Abschnitte */
+details.fold { padding: 0; }
+details.fold > summary { list-style: none; padding: 16px 16px; min-height: 56px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::after { content: '▾'; font-size: 1.2rem; color: var(--muted); transition: transform .2s; margin-left: 8px; }
+details.fold:not([open]) > summary::after { transform: rotate(-90deg); }
+details.fold > summary h3 { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fold-body { padding: 0 16px 16px; }
+.badge.inline { font-family: 'Nunito', sans-serif; font-size: .75rem; padding: 2px 10px; }
+.draft-dish p { margin: 2px 0; }
