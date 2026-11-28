@@ -1,7 +1,7 @@
 'use strict';
 /* Sakina – App-Logik */
 
-const APP_VERSION = 'v10 · Woche planen';
+const APP_VERSION = 'v11 · Vorrat beim Planen';
 
 /* ---------- Helfer ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -879,9 +879,11 @@ function renderMeal() {
 }
 
 function plannerBody(targetWeek, favs) {
-  const extras = `<details class="sub" id="m-extras"><summary class="small">Vorrat & Wünsche</summary>
-    <label class="lbl">Was hast du noch zuhause?<textarea data-inp="pantry" rows="2" placeholder="z. B. halbe Packung Nudeln, 2 Dosen Kichererbsen">${esc(db.get('pantry', '') || '')}</textarea></label>
-    <label class="lbl">Worauf hast du Lust?<textarea data-inp="wish" rows="2" placeholder="z. B. was mit Kartoffeln, gern orientalisch">${esc(db.get('wish', '') || '')}</textarea></label></details>`;
+  // Vorrat immer sichtbar: Claude baut ihn in die Gerichte ein und lässt ihn von der Einkaufsliste weg
+  const extras = `<div class="pantry">
+    <label class="lbl">🏠 Was hast du noch zuhause?<textarea data-inp="pantry" rows="3" placeholder="z. B. 1 kg Reis, halbe Packung Nudeln, 2 Dosen Kichererbsen, TK-Spinat, 4 Eier">${esc(db.get('pantry', '') || '')}</textarea></label>
+    <p class="small muted">Wird möglichst verbraucht und kommt nicht auf die Einkaufsliste.</p>
+    <label class="lbl">😋 Worauf hast du Lust? <span class="muted">(optional)</span><input type="text" data-inp="wish" value="${esc(db.get('wish', '') || '')}" placeholder="z. B. was mit Kartoffeln, gern orientalisch"></label></div>`;
   // Ohne Claude auf dem Server: alter Weg (KI-Schlüssel), ganzer Plan auf einmal
   if (!serverHasClaude()) {
     return `<p class="small muted">${hasAI() ? 'Erstellt den ganzen Plan auf einmal (KI-Schlüssel).' : 'Für Vorschläge brauchst du Claude auf deinem Server oder einen KI-Schlüssel (⚙️).'}</p>${extras}
@@ -905,8 +907,7 @@ function plannerBody(targetWeek, favs) {
     b += `<div class="meal draft-dish"><div class="meal-head"><b>${i === 0 ? '☀️ Mittag' : '🌙 Abend'}</b>${x.protein ? `<span class="protein small">💪 ca. ${x.protein} g</span>` : ''}</div>
       <p><b>${esc(x.name)}</b></p><p class="small">${esc(x.what)}</p>${dishSwapUI(i, x.name, favs)}</div>`;
   });
-  b += `<button class="btn primary wide" data-act="draftFinalize" ${S.jobs.dish ? 'disabled' : ''}>✅ So nehmen · Kochschritte & Einkaufsliste machen</button>
-    <div class="row">${extras}</div>
+  b += `${extras}<button class="btn primary wide" data-act="draftFinalize" ${S.jobs.dish ? 'disabled' : ''}>✅ So nehmen · Kochschritte & Einkaufsliste machen</button>
     <button class="link-btn" data-act="draftNew" ${S.jobs.dish ? 'disabled' : ''}>Beide neu vorschlagen</button>`;
   return b;
 }

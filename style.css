@@ -299,3 +299,5 @@ details.fold > summary h3 { margin: 0; display: flex; align-items: center; gap: 
 .fold-body { padding: 0 16px 16px; }
 .badge.inline { font-family: 'Nunito', sans-serif; font-size: .75rem; padding: 2px 10px; }
 .draft-dish p { margin: 2px 0; }
+
+.pantry { background: var(--bg); border-radius: 14px; padding: 4px 12px 12px; margin: 12px 0; }
