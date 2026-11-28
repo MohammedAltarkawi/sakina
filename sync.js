@@ -169,11 +169,12 @@ function analysisCard() {
     ${canRun ? `<button class="btn wide" data-act="job" data-job="analysis" ${S.jobs.analysis ? 'disabled' : ''}>${S.jobs.analysis ? 'Claude wertet aus …' : 'Jetzt auswerten'}</button>` : ''}</section>`;
 }
 
-function planHistoryCard() {
+function planHistoryCard(bare = false) {
   const hist = (db.get('planHistory', []) || []).slice().reverse();
   if (!hist.length) return '';
-  return `<section class="card"><h3>📚 Frühere Pläne</h3><ul class="favs">${hist.map(h => `<li><span><b>${esc(h.title)}</b><br><span class="small muted">${fmtShort(h.date)}${h.dishes?.length ? ' · ' + esc(h.dishes.join(' & ')) : ''}</span></span>
-    ${h.dbId && srvInfo().db ? `<button class="btn small" data-act="planOpen" data-id="${h.dbId}">Ansehen</button>` : ''}</li>`).join('')}</ul></section>`;
+  const list = `<ul class="favs">${hist.map(h => `<li><span><b>${esc(h.title)}</b><br><span class="small muted">${fmtShort(h.date)}${h.dishes?.length ? ' · ' + esc(h.dishes.join(' & ')) : ''}</span></span>
+    ${h.dbId && srvInfo().db ? `<button class="btn small" data-act="planOpen" data-id="${h.dbId}">Ansehen</button>` : ''}</li>`).join('')}</ul>`;
+  return bare ? list : `<section class="card"><h3>📚 Frühere Wochen</h3>${list}</section>`;
 }
 
 function showPlanOverlay(p, id) {

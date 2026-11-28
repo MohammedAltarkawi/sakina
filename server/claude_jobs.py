@@ -183,7 +183,7 @@ Gym-Tage in den letzten 14 Tagen: {gym_days}."""
     return f"plan:{pid}"
 
 
-# ------------------------------------------------------------------ Plan-Macher: Entwurf → tauschen → übernehmen
+# ------------------------------------------------------------------ Woche planen: Entwurf → tauschen → übernehmen
 # Ablauf: Entwurf (nur 2 Gerichte, schnell) → einzelne Gerichte so oft tauschen, bis er zufrieden ist
 #         → „Übernehmen“ (finalize) macht Kochschritte + Einkaufsliste und daraus den aktiven Plan.
 def target_week(t=None):
@@ -491,7 +491,7 @@ def run_job(job, trigger="app", arg=None, reserved=False):
     with db.tx() as c:
         rid = c.execute("INSERT INTO ai_runs(job,trigger,status,started_at) VALUES(?,?,'running',?)", (job, trigger, db.now_ms())).lastrowid
     try:
-        # "plan" macht seit dem Plan-Macher einen Entwurf (auch der Freitags-Timer)
+        # "plan" macht seit „Woche planen“ einen Entwurf (auch der Freitags-Timer)
         fn = {"plan": job_draft, "analysis": job_analysis, "exercises": job_exercises, "fact": job_fact,
               "dish": job_dish, "finalize": job_finalize}[job]
         ref = fn(trigger, arg) if job in ("fact", "dish", "plan", "finalize") else fn(trigger)

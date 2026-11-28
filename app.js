@@ -1,7 +1,7 @@
 'use strict';
 /* Sakina – App-Logik */
 
-const APP_VERSION = 'v10 · Plan-Macher';
+const APP_VERSION = 'v10 · Woche planen';
 
 /* ---------- Helfer ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -837,8 +837,8 @@ function renderMeal() {
   const targetWeek = weekend ? nextMon : thisMon;
   let h = '';
 
-  // 1. Plan-Macher (oben): Entwurf → einzeln tauschen, bis du zufrieden bist → übernehmen
-  h += fold('m-planner', `🧑‍🍳 Plan-Macher <span class="badge inline">Woche ab ${fmtShort(targetWeek)}</span>`, plannerBody(targetWeek, favs), true);
+  // 1. Woche planen (oben): Entwurf → einzeln tauschen, bis du zufrieden bist → übernehmen
+  h += fold('m-planner', `🗓️ Woche planen <span class="badge inline">Woche ab ${fmtShort(targetWeek)}</span>`, plannerBody(targetWeek, favs), true);
 
   // 2. Was es gibt (aktiver Plan)
   const sum = plan.meals.reduce((n, m) => n + proteinOf(m), 0);
@@ -857,24 +857,24 @@ function renderMeal() {
   cur += `<p class="protein-sum">Zusammen am Tag: 💪 ca. ${sum} g Protein</p>`;
   if (plan.fruit) cur += `<p class="info">🍓 ${esc(plan.fruit)}</p>`;
   if (plan.note) cur += `<p class="info">🧊 ${esc(plan.note)}</p>`;
-  if (weekend && !forNext) cur += `<p class="note-box">Das ist noch der Plan von dieser Woche. Für nächste Woche oben im Plan-Macher planen und übernehmen.</p>`;
-  h += fold('m-current', `🍲 Was es gibt <span class="badge inline ${forNext ? '' : 'muted-badge'}">${weekLabel}</span>`, cur, true);
+  if (weekend && !forNext) cur += `<p class="note-box">Das ist noch der Plan von dieser Woche. Für nächste Woche oben bei „Woche planen“ planen und übernehmen.</p>`;
+  h += fold('m-current', `🍽️ Dein Wochenmenü <span class="badge inline ${forNext ? '' : 'muted-badge'}">${weekLabel}</span>`, cur, true);
 
   // 3. Kochschritte
-  h += fold('m-prep', '🔪 Kochschritte', `<ol class="prep">${plan.prep.map(p =>
+  h += fold('m-prep', '🔪 So wird gekocht', `<ol class="prep">${plan.prep.map(p =>
     `<li><p>${esc(p.step)}</p>${p.tools ? `<span class="tools">🍳 ${esc(p.tools)}</span>` : ''}</li>`).join('')}</ol>`, false);
 
   // 4. Einkaufsliste
   const total = Object.values(plan.shop || {}).reduce((n, a) => n + a.length, 0);
   const done = Object.entries(plan.shop || {}).reduce((n, [g, a]) => n + a.filter(it => shop.checked?.[g + '|' + it]).length, 0);
-  h += fold('m-shop', `🛒 Einkaufsliste <span class="badge inline muted-badge">${done}/${total}</span>`, `<p class="small muted">Fleisch bitte halal-zertifiziert.</p>${Object.entries(plan.shop || {}).map(([g, items]) =>
+  h += fold('m-shop', `🛒 Einkaufen <span class="badge inline muted-badge">${done}/${total}</span>`, `<p class="small muted">Fleisch bitte halal-zertifiziert.</p>${Object.entries(plan.shop || {}).map(([g, items]) =>
     `<h4>${esc(g)}</h4><ul class="checks shop">${items.map(it => { const key = g + '|' + it; return `<li><label class="check"><input type="checkbox" data-act="shop" data-k="${esc(key)}" ${shop.checked?.[key] ? 'checked' : ''}><span>${esc(it)}</span></label></li>`; }).join('')}</ul>`).join('')}`, true);
 
   // 5. Lieblinge + Verlauf
-  h += fold('m-favs', `★ Lieblingsgerichte ${favs.length ? `<span class="badge inline muted-badge">${favs.length}</span>` : ''}`, favs.length ? `<ul class="favs">${favs.map(f =>
+  h += fold('m-favs', `⭐ Deine Lieblinge ${favs.length ? `<span class="badge inline muted-badge">${favs.length}</span>` : ''}`, favs.length ? `<ul class="favs">${favs.map(f =>
     `<li><span>★ ${esc(f)}</span><button class="x" data-act="favDel" data-n="${esc(f)}" aria-label="${esc(f)} entfernen">✕</button></li>`).join('')}</ul><p class="small muted">Fließen ab und zu in neue Vorschläge ein.</p>` : '<p class="muted">Tipp auf ☆ bei Mittag oder Abend, um ein Gericht zu merken.</p>', false);
-  const hist = planHistoryCard();
-  if (hist) h += fold('m-history', '📚 Frühere Pläne', hist, false);
+  const hist = planHistoryCard(true);
+  if (hist) h += fold('m-history', '📚 Frühere Wochen', hist, false);
   return h;
 }
 
