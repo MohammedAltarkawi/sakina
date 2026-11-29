@@ -101,6 +101,10 @@ MIGRATIONS = [
     """
     ALTER TABLE shopping_items ADD COLUMN for_meal TEXT;
     """,
+    # v5: in welchem Gym (Gewichte unterscheiden sich je Gym)
+    """
+    ALTER TABLE activities ADD COLUMN gym TEXT;
+    """,
 ]
 
 

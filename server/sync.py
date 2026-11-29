@@ -237,13 +237,14 @@ def _acts(c, date, items):
                       (date, reason if reason in REGIONS else None, orig))
         if x.get("type") == "jog" and x.get("knee") == "pain":
             c.execute("INSERT INTO complaints(date,region,action,source) VALUES(?,'knee','jog_knee','acts')", (date,))
-        known = {"type", "unit", "done", "feel", "minutes", "laps", "knee", "stage", "sets", "stages", "ts", "swaps", "skips"}
+        known = {"type", "unit", "done", "feel", "minutes", "laps", "knee", "stage", "sets", "stages", "ts", "swaps", "skips", "gym"}
         extra = {k: v for k, v in x.items() if k not in known}
         done = 1 if (x.get("sets") if x.get("type") == "gym" else x.get("done")) else 0
-        cur = c.execute("""INSERT INTO activities(date,type,unit,done,feel,minutes,laps,knee,stage,extra)
-                           VALUES(?,?,?,?,?,?,?,?,?,?)""",
+        gym = x.get("gym") or ((get_doc("gyms", {}) or {}).get("legacy") if x.get("type") == "gym" else None)
+        cur = c.execute("""INSERT INTO activities(date,type,unit,done,feel,minutes,laps,knee,stage,extra,gym)
+                           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
                         (date, x.get("type"), x.get("unit"), done, _int(x.get("feel")), _num(x.get("minutes")),
-                         _int(x.get("laps")), x.get("knee"), _int(x.get("stage")), json.dumps(extra, ensure_ascii=False) if extra else None))
+                         _int(x.get("laps")), x.get("knee"), _int(x.get("stage")), json.dumps(extra, ensure_ascii=False) if extra else None, gym))
         aid = cur.lastrowid
         stages = x.get("stages") or {}
         for ex_id, rows in (x.get("sets") or {}).items():

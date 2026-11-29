@@ -174,6 +174,9 @@ const REGIONS = [
 ];
 const GROUP_NAMES = { push: 'Drücken', pull: 'Ziehen', legs: 'Beine', core: 'Rumpf', arms: 'Arme', shoulders: 'Schultern', carry: 'Tragen' };
 
+// Deine Gyms (in der App änderbar). Alte Einträge ohne Gym gehören zum ersten.
+const DEFAULT_GYMS = [{ id: 'g1', name: 'Fitness First' }, { id: 'g2', name: 'Sport Club' }];
+
 const ORTHO_HINT = 'Bis zum Orthopäden-Termin gilt: nur, was schmerzfrei geht. Bei ausstrahlendem Schmerz ins Bein, Kribbeln oder Taubheit sofort aufhören und abklären lassen.';
 
 /* Wissen ---------------------------------------------------------------- */

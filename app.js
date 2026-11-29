@@ -1,7 +1,7 @@
 'use strict';
 /* Sakina – App-Logik */
 
-const APP_VERSION = 'v12 · Einkauf: wofür?';
+const APP_VERSION = 'v13 · Mehrere Gyms';
 
 /* ---------- Helfer ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -227,8 +227,20 @@ function exSpec(id, stage) {
   return { ...EX[id], id };
 }
 
-function lastSets(id, stage) {
+/* ---------- Mehrere Gyms: Verlauf, Vorschläge und Notizen pro Gym ---------- */
+const gymsDoc = () => {
+  const g = db.get('gyms');
+  if (g && Array.isArray(g.list) && g.list.length) return g;
+  return { list: DEFAULT_GYMS.map(x => ({ ...x })), legacy: DEFAULT_GYMS[0].id, last: DEFAULT_GYMS[0].id };
+};
+const gymName = id => gymsDoc().list.find(g => g.id === id)?.name || 'Gym';
+const gymOf = x => x.gym || gymsDoc().legacy;           // alte Einträge ohne Gym → „legacy“-Gym
+const currentGym = () => { const g = gymsDoc(); return g.list.some(x => x.id === g.last) ? g.last : g.list[0].id; };
+
+/* Letzte Sätze einer Übung, bevorzugt im selben Gym. other = letzter Eintrag aus einem anderen Gym. */
+function lastSets(id, stage, gym = currentGym()) {
   const t = today();
+  let other = null;
   for (const k of db.keys('a_').reverse()) {
     const d = k.slice(2); if (d >= t) continue;
     const list = acts(d);
@@ -236,10 +248,12 @@ function lastSets(id, stage) {
       const x = list[i];
       if (x.type !== 'gym' || !x.sets || !x.sets[id]) continue;
       if (LADDERS[id] && (x.stages?.[id] || 1) !== stage) continue;
-      if (x.sets[id].some(s => s.a || s.b)) return { d, sets: x.sets[id] };
+      if (!x.sets[id].some(s => s.a || s.b)) continue;
+      if (gymOf(x) === gym) return { d, sets: x.sets[id], gym, other };
+      if (!other) other = { d, sets: x.sets[id], gym: gymOf(x) };
     }
   }
-  return null;
+  return other ? { none: true, other } : null;
 }
 
 function fmtSet(sp, s, short) {
@@ -302,7 +316,9 @@ function setInput(id, i, f, cur, last, label) {
 
 function exBlock(id, item, notes, slot = { orig: id, id }) {
   const sp = exSpec(id); const F = FIELDS[sp.kind];
-  const last = lastSets(id, sp.stage); const cur = (item.sets || {})[id] || [];
+  const found = lastSets(id, sp.stage, currentGym());
+  const last = found && !found.none ? found : null;   // nur gleiches Gym für Vorschläge/Steigerung
+  const cur = (item.sets || {})[id] || [];
   const target = `${sp.sets}× ${sp.lo === sp.hi ? sp.lo : sp.lo + '–' + sp.hi}${F.unit ? ' ' + F.unit : ''}${sp.side ? ' ' + (sp.sideWord || 'pro Seite') : ''}`;
   const swapped = slot.orig !== id;
   let h = `<div class="ex ${swapped ? 'ex-swapped' : ''}" data-ex="${id}" data-orig="${slot.orig}" ${swapped ? `data-reason="${esc(slot.reason || '')}" data-auto="${slot.auto ? 1 : 0}"` : ''}>`;
@@ -318,7 +334,8 @@ function exBlock(id, item, notes, slot = { orig: id, id }) {
       <p class="small muted">${L.stages.map((s, i) => `${i + 1} ${s.n}`).join(' → ')}</p>`;
   }
   if (sp.hint) h += `<p class="small muted">${esc(sp.hint)}</p>`;
-  if (last) h += `<p class="last">Letztes Mal: ${esc(fmtSets(sp, last.sets))}</p>`;
+  if (last) h += `<p class="last">Letztes Mal hier: ${esc(fmtSets(sp, last.sets))}</p>`;
+  else if (found?.none) h += `<p class="last">In ${esc(gymName(currentGym()))} noch nichts. Zuletzt in ${esc(gymName(found.other.gym))}: ${esc(fmtSets(sp, found.other.sets))}</p>`;
   const prog = last && progressMsg(sp, last.sets);
   if (prog) h += `<p class="prog">${prog}</p>`;
   h += `<div class="sets">`;
@@ -326,7 +343,7 @@ function exBlock(id, item, notes, slot = { orig: id, id }) {
     const c = cur[i] || {}, l = (last?.sets || [])[i] || {};
     h += `<div class="set"><span class="set-n">Satz ${i + 1}</span>${F.a ? setInput(id, i, 'a', c.a, l.a, F.a) : ''}${setInput(id, i, 'b', c.b, l.b, F.b)}</div>`;
   }
-  h += `</div><label class="note"><span>📝 Notiz fürs nächste Mal</span><textarea rows="1" data-inp="note" data-ex="${id}" placeholder="z. B. Sitz auf 4">${esc(notes[id] || '')}</textarea></label></div>`;
+  h += `</div><label class="note"><span>📝 Notiz fürs nächste Mal</span><textarea rows="1" data-inp="note" data-ex="${id}" placeholder="z. B. Sitz auf 4 (gilt für ${esc(gymName(currentGym()))})">${esc(gymNote(id))}</textarea></label></div>`;
   return h;
 }
 
@@ -383,7 +400,7 @@ function updateGymItem(U, fn) {
   let it = list.find(x => x.type === 'gym' && x.unit === U);
   if (!it) { it = { type: 'gym', unit: U, sets: {}, stages: {}, feel: null }; list.push(it); }
   fn(it);
-  it.ts = Date.now();
+  it.ts = Date.now(); it.gym = currentGym();
   db.set('a_' + t, list);
 }
 
@@ -453,6 +470,24 @@ function complaintsCard() {
     <button class="btn primary wide" data-act="shareReport">Übersicht teilen / kopieren</button></section>`;
 }
 
+function gymNote(id, g = currentGym()) {
+  const by = db.get('gymNotes', {});
+  if (by[g]?.[id] != null) return by[g][id];
+  return g === gymsDoc().legacy ? (db.get('notes', {})[id] || '') : '';   // alte Notizen gehören zum ersten Gym
+}
+
+function gymPicker() {
+  const g = gymsDoc(), cur = currentGym();
+  return `<div class="gym-pick"><p class="q">📍 Wo trainierst du heute?</p><div class="chips" role="group" aria-label="Gym wählen">${g.list.map(x =>
+    `<button class="chip ${x.id === cur ? 'on' : ''}" data-act="gymPick" data-g="${x.id}" aria-pressed="${x.id === cur}">${esc(x.name)}</button>`).join('')}
+    <button class="chip" data-act="gymAddOpen" aria-label="Gym hinzufügen">＋ Gym</button></div>
+    ${S.gymAdd ? `<div class="row"><input type="text" id="gymNew" placeholder="Name, z. B. McFit Wandsbek" aria-label="Name des neuen Gyms"><button class="btn small primary" data-act="gymAdd">Hinzufügen</button></div>` : ''}
+    <details class="sub" id="det-gyms"><summary class="small">Gyms verwalten</summary>
+      ${g.list.map(x => `<label class="lbl small">Name<input type="text" data-inp="gymName" data-g="${x.id}" value="${esc(x.name)}"></label>`).join('')}
+      <label class="lbl small">Alte Einträge (vor der Gym-Auswahl) gehören zu<select data-inp="gymLegacy">${g.list.map(x => `<option value="${x.id}" ${x.id === g.legacy ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <p class="small muted">Gewichte, „Letztes Mal“, Steigerung und Notizen gelten jeweils pro Gym.</p></details></div>`;
+}
+
 function gymView() {
   const t = today(), rec = gymRecommend();
   if (!S.gymUnit) {
@@ -462,7 +497,7 @@ function gymView() {
   const U = S.gymUnit;
   const item = gymItem(U);
   const notes = db.get('notes', {});
-  let h = `<h3>🏋️ Gym</h3><p class="muted">Calisthenics-orientiert und schonend für Rücken, Knie und Schulter.</p>
+  let h = `<h3>🏋️ Gym</h3><p class="muted">Calisthenics-orientiert und schonend für Rücken, Knie und Schulter.</p>${gymPicker()}
     <div class="units">${Object.keys(UNITS).map(u => `<button class="unit ${u === U ? 'on' : ''}" data-act="unit" data-u="${u}" aria-pressed="${u === U}"><b>${u}</b><span>${UNITS[u].name}</span>${u === rec.unit ? '<em>★ empfohlen</em>' : ''}</button>`).join('')}</div>
     <p class="reason">${esc(rec.reason)}</p>${soreBar('gym')}<p class="unit-sub"><b>${U} ${UNITS[U].name}</b> · ${UNITS[U].sub}</p>`;
   h += unitPlan(U, item).map(slot => slot.skip ? skipBlock(slot) : exBlock(slot.id, item, notes, slot)).join('');
@@ -488,7 +523,7 @@ function saveGym() {
   blocks.forEach(b => { if (b.dataset.orig && b.dataset.orig !== b.dataset.ex) swaps[b.dataset.orig] = { to: b.dataset.ex, reason: b.dataset.reason || null, auto: b.dataset.auto === '1' }; });
   $$('#view .ex-skip[data-orig]').forEach(b => { skips[b.dataset.orig] = b.dataset.skip; });
   if (!item) { if (!Object.keys(sets).length) return; item = { type: 'gym', unit: U, feel: null }; list.push(item); }
-  Object.assign(item, { sets, stages, ts: Date.now() });
+  Object.assign(item, { sets, stages, ts: Date.now(), gym: currentGym() });
   if (Object.keys(sets).length) { item.swaps = swaps; item.skips = skips; }
   const hasOther = Object.keys(item.swaps || {}).length || Object.keys(item.skips || {}).length || Object.keys(item.keep || {}).length;
   if (!Object.keys(sets).length && !item.feel && !hasOther) list.splice(list.indexOf(item), 1);
@@ -596,21 +631,24 @@ function reviewView() {
   /* Fortschritte */
   const byEx = {}, gyms = [];
   ds.forEach(d => acts(d).forEach(x => { if (x.type === 'gym' && hasSets(x)) gyms.push({ d, x }); }));
-  gyms.forEach(({ d, x }) => Object.entries(x.sets).forEach(([id, sets]) => (byEx[id] = byEx[id] || []).push({ d, sets, stage: x.stages?.[id] || 1 })));
+  // pro Gym getrennt, weil Gewichte/Maschinen unterschiedlich sind
+  const multi = new Set(gyms.map(({ x }) => gymOf(x))).size > 1;
+  gyms.forEach(({ d, x }) => Object.entries(x.sets).forEach(([id, sets]) => { const k = id + '|' + gymOf(x); (byEx[k] = byEx[k] || []).push({ d, sets, stage: x.stages?.[id] || 1 }); }));
   const lines = [];
-  Object.entries(byEx).forEach(([id, arr]) => {
+  Object.entries(byEx).forEach(([key, arr]) => {
+    const [id, gymId] = key.split('|'), where = multi ? ` <span class="muted small">(${esc(gymName(gymId))})</span>` : '';
     if (!EX[id] && !LADDERS[id]) return;
     if (LADDERS[id]) {
       const f = arr[0].stage, l = arr[arr.length - 1].stage;
-      if (l > f) { lines.push(`<li><b>${LADDERS[id].name}:</b> Stufe ${f} → Stufe ${l} 🎉</li>`); return; }
+      if (l > f) { lines.push(`<li><b>${LADDERS[id].name}${where}:</b> Stufe ${f} → Stufe ${l} 🎉</li>`); return; }
       const lastSt = arr.filter(a => a.stage === l); arr = lastSt;
     }
     const sp = exSpec(id, arr[0].stage);
     const a = bestSet(sp, arr[0].sets), b = bestSet(sp, arr[arr.length - 1].sets);
     if (!a || !b) return;
     const name = LADDERS[id] ? `${LADDERS[id].name} (Stufe ${arr[0].stage})` : sp.name;
-    lines.push(arr.length < 2 ? `<li><b>${esc(name)}:</b> ${esc(fmtSet(sp, a.raw))} <span class="muted">(1 Einheit)</span></li>`
-      : `<li><b>${esc(name)}:</b> ${esc(fmtSet(sp, a.raw))} → ${esc(fmtSet(sp, b.raw))} ${better(sp, b, a) ? '<span class="up">↑</span>' : ''}</li>`);
+    lines.push(arr.length < 2 ? `<li><b>${esc(name)}${where}:</b> ${esc(fmtSet(sp, a.raw))} <span class="muted">(1 Einheit)</span></li>`
+      : `<li><b>${esc(name)}${where}:</b> ${esc(fmtSet(sp, a.raw))} → ${esc(fmtSet(sp, b.raw))} ${better(sp, b, a) ? '<span class="up">↑</span>' : ''}</li>`);
   });
   const jogs = ds.map(d => acts(d).find(x => x.type === 'jog' && x.done && x.stage)).filter(Boolean);
   if (jogs.length && jogs[jogs.length - 1].stage > jogs[0].stage) lines.push(`<li><b>Joggen:</b> Stufe ${jogs[0].stage} → Stufe ${jogs[jogs.length - 1].stage} 🎉</li>`);
@@ -1160,7 +1198,7 @@ const ACT = {
     saveGym();
     const t = today(), list = acts(t), U = S.gymUnit, v = +b.dataset.v;
     let it = list.find(x => x.type === 'gym' && x.unit === U);
-    if (!it) { it = { type: 'gym', unit: U, sets: {}, stages: {}, feel: null }; list.push(it); }
+    if (!it) { it = { type: 'gym', unit: U, sets: {}, stages: {}, feel: null, gym: currentGym() }; list.push(it); }
     it.feel = it.feel === v ? null : v;
     if (!hasSets(it) && !it.feel) list.splice(list.indexOf(it), 1);
     db.set('a_' + t, list);
@@ -1207,6 +1245,14 @@ const ACT = {
   fav(b) { const f = db.get('favs', []), n = b.dataset.n, i = f.indexOf(n); if (i >= 0) f.splice(i, 1); else f.push(n); db.set('favs', f); render(); },
   favDel(b) { db.set('favs', db.get('favs', []).filter(x => x !== b.dataset.n)); render(); },
   newPlan() { generatePlan(); },
+  gymPick(b) { saveGym(); const g = gymsDoc(); g.last = b.dataset.g; db.set('gyms', g); render(); toast('📍 ' + gymName(g.last)); },
+  gymAddOpen() { S.gymAdd = !S.gymAdd; render(); setTimeout(() => $('#gymNew')?.focus(), 30); },
+  gymAdd() {
+    const name = ($('#gymNew')?.value || '').trim(); if (!name) return;
+    saveGym();
+    const g = gymsDoc(); const id = 'g' + Date.now().toString(36);
+    g.list.push({ id, name }); g.last = id; db.set('gyms', g); S.gymAdd = false; render();
+  },
   async draftNew() { flushAll(); S.reopenDraft = true; S.dishSwap = null; await runServerJob('plan'); },
   draftReopen() { S.reopenDraft = true; render(); },
   async draftFinalize() { S.dishSwap = null; const ok = await runServerJob('finalize'); if (ok) { S.reopenDraft = false; const st = db.get('uiOpen', {}); st['m-shop'] = true; db.set('uiOpen', st); render(); } },
@@ -1287,7 +1333,9 @@ const INP = {
     const s = $('#gymSaved'); if (s) s.textContent = 'speichert …';
     later('gym', saveGym, 600);
   },
-  note(el) { const v = el.value, id = el.dataset.ex; later('note_' + id, () => { const n = db.get('notes', {}); if (v.trim()) n[id] = v; else delete n[id]; db.set('notes', n); }); },
+  note(el) { const v = el.value, id = el.dataset.ex, g = currentGym(); later('note_' + g + id, () => { const by = db.get('gymNotes', {}); by[g] = by[g] || {}; by[g][id] = v.trim() ? v : ''; db.set('gymNotes', by); }); },
+  gymName(el) { const v = el.value.trim(), id = el.dataset.g; later('gymName_' + id, () => { if (!v) return; const g = gymsDoc(); const x = g.list.find(y => y.id === id); if (x) { x.name = v; db.set('gyms', g); } }); },
+  gymLegacy(el) { const g = gymsDoc(); g.legacy = el.value; db.set('gyms', g); render(); },
   homeCustom(el) { const v = el.value; later('homeCustom', () => db.set('homeCustom', v)); },
   actField(el) { const v = el.value.trim(), t = el.dataset.type, f = el.dataset.f; later('af_' + t + f, () => setAct(t, { [f]: v })); },
   pantry(el) { const v = el.value; later('pantry', () => db.set('pantry', v)); },

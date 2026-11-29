@@ -129,19 +129,27 @@ def exercise_progress(since):
     for r in rows("SELECT * FROM ladder_stages"):
         stages[(r["ladder_id"], r["stage"])] = r
     out = {}
-    for ex_id in [r["exercise_id"] for r in rows("SELECT DISTINCT exercise_id FROM sets WHERE date>=?", since)]:
+    gyms = {g.get("id"): g.get("name") for g in ((sync.get_doc("gyms", {}) or {}).get("list") or [])}
+    # pro Übung UND Gym getrennt, weil Gewichte in verschiedenen Gyms nicht vergleichbar sind
+    pairs = rows("""SELECT DISTINCT s.exercise_id, COALESCE(a.gym,'') gym FROM sets s JOIN activities a ON a.id=s.activity_id
+                    WHERE s.date>=?""", since)
+    for pr in pairs:
+        ex_id, gym = pr["exercise_id"], pr["gym"]
         e = cat.get(ex_id, {"name": ex_id, "kind": "kg", "hi": None})
-        dates = [r["date"] for r in rows("SELECT DISTINCT date FROM sets WHERE exercise_id=? AND date>=? ORDER BY date", ex_id, since)]
-        first = rows("SELECT * FROM sets WHERE exercise_id=? AND date=? ORDER BY set_no", ex_id, dates[0])
-        last = rows("SELECT * FROM sets WHERE exercise_id=? AND date=? ORDER BY set_no", ex_id, dates[-1])
+        base = """SELECT s.* FROM sets s JOIN activities a ON a.id=s.activity_id
+                  WHERE s.exercise_id=? AND COALESCE(a.gym,'')=? AND s.date{} ORDER BY s.date, s.set_no"""
+        dates = [r["date"] for r in rows("""SELECT DISTINCT s.date FROM sets s JOIN activities a ON a.id=s.activity_id
+                  WHERE s.exercise_id=? AND COALESCE(a.gym,'')=? AND s.date>=? ORDER BY s.date""", ex_id, gym, since)]
+        first = rows(base.format("=?"), ex_id, gym, dates[0])
+        last = rows(base.format("=?"), ex_id, gym, dates[-1])
         kind, hi = e.get("kind"), e.get("hi")
         if kind == "ladder":
             st = last[0]["stage"] or 1
             s = stages.get((ex_id, st), {})
             kind, hi = s.get("kind", "bw"), s.get("hi")
         bf, bl = best_set(kind, first), best_set(kind, last)
-        out[ex_id] = {
-            "name": e["name"], "art": kind, "einheiten": len(dates),
+        out[f"{ex_id}@{gym}" if len(pairs) and gym else ex_id] = {
+            "name": e["name"], "gym": gyms.get(gym, gym or None), "art": kind, "einheiten": len(dates),
             "stufe_anfang": first[0]["stage"], "stufe_jetzt": last[0]["stage"],
             "staerkster_satz_anfang": {k: bf[k] for k in ("a", "b")} if bf else None,
             "staerkster_satz_jetzt": {k: bl[k] for k in ("a", "b")} if bl else None,

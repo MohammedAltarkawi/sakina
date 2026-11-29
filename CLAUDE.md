@@ -96,6 +96,10 @@ Vorgeschichte: Meniskus (Knie), Bandscheibe (Rücken), aktuell Schulterbeschwerd
 - Einkaufs-Posten sind `{item, for:[Frühstück|Mittag|Abend|Shake]}` (alte Pläne: nur Text, beides wird angezeigt). Abhak-Schlüssel in `shop.checked` ist `Gruppe|item`. DB: `shopping_items.for_meal` (Migration v4).
 - Meal-Prep-Abschnitte (alle aufklappbar, Zustand in `uiOpen` nur lokal): **🗓️ Woche planen** (Entwurf `planDraft`: Jobs `plan` → 2 Gerichte, `dish` → eins tauschen, `finalize` → Kochschritte + Einkauf = aktiver `plan`) → **🍽️ Dein Wochenmenü** → **🔪 So wird gekocht** → **🛒 Einkaufen** → **⭐ Deine Lieblinge** → **📚 Frühere Wochen**. Der Freitags-Timer macht nur einen Entwurf.
 
+## Mehrere Gyms
+- Doc `gyms` = `{list:[{id,name}], legacy, last}` (Start: `DEFAULT_GYMS` in `data.js`: Fitness First, Sport Club). Gym-Aktivitäten haben `gym`; ohne `gym` gilt `legacy`.
+- „Letztes Mal“, Platzhalter und Steigerung nur aus **demselben Gym** (`lastSets(id, stage, gym)`); sonst Hinweis auf das andere Gym. Notizen pro Gym in `gymNotes[gymId][exId]` (alte `notes` = legacy-Gym). Monats-Fortschritte und Claude-Übungs-Check getrennt pro Gym. DB: `activities.gym` (Migration v5).
+
 ## Release-Checkliste (bei jeder Änderung)
 1. `APP_VERSION` in `app.js` hochzählen (steht unter ⚙️ ganz unten).
 2. `VERSION` in `sw.js` hochzählen (z. B. `sakina-v6`), sonst bleibt der alte Cache. Neue statische Dateien in `CORE` aufnehmen.
